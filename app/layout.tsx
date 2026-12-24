@@ -11,7 +11,9 @@ export const metadata: Metadata = {
   title: 'Dashboard | Rulo Fitness',
   description: 'Track your gym training sessions and meals with macros.',
   icons: {
-    icon: '/rulo-isotipo.webp',
+    icon: '/app-icon.png',
+    // Favoritos y pantalla de inicio del iPhone: cuadrado y sin transparencia, iOS redondea las esquinas.
+    apple: '/apple-touch-icon.png',
   },
 }
 
