@@ -4,28 +4,28 @@
 @custom-variant dark (&:is(.dark, .dark *));
 
 :root {
-  /* Light – Pulse 2: neutral, clean, black/white */
-  --background: #e8e8e8;
-  --foreground: #000000;
-  --card: #fefefe;
-  --card-foreground: #000000;
+  /* Light – Pulse 2: fondo azulado, superficies de vidrio */
+  --background: #e8eefb;
+  --foreground: #0a0f1e;
+  --card: #ffffff;
+  --card-foreground: #0a0f1e;
   --popover: #FFFFFF;
   --popover-foreground: #000000;
-  --primary: #000000;
-  --primary-deep: #1A1A1A;
+  --primary: #0a6cff;
+  --primary-deep: #0b3fb8;
   --primary-foreground: #ffffff;
-  --secondary: #e8e8e8;
-  --secondary-foreground: #2A2A2A;
-  --muted: #e8e8e8;
-  --muted-foreground: #9CA3AF;
+  --secondary: rgb(20 50 120 / 0.08);
+  --secondary-foreground: #0a0f1e;
+  --muted: rgb(20 50 120 / 0.08);
+  --muted-foreground: #5b6680;
   --accent: #000000;
   --accent-foreground: #ffffff;
   --destructive: #E5393B;
   --destructive-foreground: #ffffff;
-  --border: #E5E5EA;
-  --input: #F2F2F7;
-  --ring: #000000;
-  --chart-1: #000000;
+  --border: rgb(20 40 90 / 0.12);
+  --input: rgb(20 50 120 / 0.07);
+  --ring: #0a6cff;
+  --chart-1: #0a6cff;
   --chart-2: #10B981;
   --chart-3: #F59E0B;
   --chart-4: #8B5CF6;
@@ -51,28 +51,28 @@
 }
 
 html.dark, .dark {
-  /* Dark – pure black */
-  --background: #000000;
+  /* Dark – azul noche, superficies de vidrio */
+  --background: #05070f;
   --foreground: #ffffff;
-  --card: #1a1a1a;
+  --card: #121726;
   --card-foreground: #ffffff;
-  --popover: #1a1a1a;
+  --popover: #121726;
   --popover-foreground: #ffffff;
-  --primary: #ffffff;
-  --primary-deep: #e0e0e0;
-  --primary-foreground: #000000;
-  --secondary: #2f2f2f;
+  --primary: #0a6cff;
+  --primary-deep: #5aa9ff;
+  --primary-foreground: #ffffff;
+  --secondary: rgb(160 185 255 / 0.13);
   --secondary-foreground: #ffffff;
-  --muted: #2f2f2f;
-  --muted-foreground: #8E8E93;
+  --muted: rgb(160 185 255 / 0.13);
+  --muted-foreground: #98a2bd;
   --accent: #ffffff;
   --accent-foreground: #000000;
   --destructive: #EF4444;
   --destructive-foreground: #ffffff;
-  --border: #3a3a3a;
-  --input: #2f2f2f;
-  --ring: #ffffff;
-  --chart-1: #ffffff;
+  --border: rgb(190 205 255 / 0.13);
+  --input: rgb(160 185 255 / 0.11);
+  --ring: #5aa9ff;
+  --chart-1: #0a6cff;
   --chart-2: #34D399;
   --chart-3: #FBBF24;
   --chart-4: #A78BFA;
@@ -108,12 +108,12 @@ html {
   overflow-y: auto;
   -webkit-user-select: none;
   user-select: none;
-  background: #e8e8e8;
-  background: var(--background, #e8e8e8);
+  background: #e8eefb;
+  background: var(--background, #e8eefb);
 }
 html.dark {
-  background: #000000;
-  background: var(--background, #000000);
+  background: #05070f;
+  background: var(--background, #05070f);
 }
 body {
   position: relative;
@@ -218,12 +218,34 @@ label[for] {
 }
 
 
-/* Card shadows — flat (sin sombra) */
-.card-shadow {
-  box-shadow: none;
+/* Fondo de pantalla: da color para que el vidrio tenga algo que doblar. */
+.wallpaper {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(120% 60% at 0% 0%, rgb(10 108 255 / 0.30), transparent 70%),
+    radial-gradient(90% 50% at 100% 35%, rgb(140 90 255 / 0.22), transparent 70%),
+    radial-gradient(110% 55% at 10% 100%, rgb(0 180 220 / 0.24), transparent 70%);
 }
-.dark .card-shadow {
-  box-shadow: none;
+.dark .wallpaper {
+  background-image:
+    radial-gradient(120% 60% at 0% 0%, rgb(10 108 255 / 0.38), transparent 70%),
+    radial-gradient(90% 50% at 100% 35%, rgb(110 60 240 / 0.28), transparent 70%),
+    radial-gradient(110% 55% at 10% 100%, rgb(0 140 200 / 0.26), transparent 70%);
+}
+
+/* Superficie única de tarjetas y listas: translúcida, con el mismo borde de luz que las GlassCard.
+   Sin backdrop-filter: detrás solo hay degradés suaves y así no cuesta batería. */
+.glass-panel {
+  background-color: rgb(255 255 255 / 0.62);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.65),
+    0 8px 28px rgb(20 40 90 / 0.08);
+}
+.dark .glass-panel {
+  background-color: rgb(24 30 52 / 0.62);
+  box-shadow:
+    inset 0 0 0 1px rgb(200 215 255 / 0.10),
+    inset 0 1px 0 rgb(220 230 255 / 0.14);
 }
 
 /* Legacy alias */

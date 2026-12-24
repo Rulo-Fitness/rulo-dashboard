@@ -24,7 +24,7 @@ function isPublicRoute(pathname: string) {
 
 function LoadingScreen() {
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-background" aria-live="polite" aria-busy="true">
+    <main className="flex min-h-dvh items-center justify-center wallpaper" aria-live="polite" aria-busy="true">
       <span className="text-4xl font-bold tracking-[0.3em] text-foreground animate-pulse select-none">
         RULO
       </span>

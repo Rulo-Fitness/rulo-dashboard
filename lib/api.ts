@@ -1,4 +1,4 @@
-import type { TrainingSession, Meal } from "./storage"
+import type { Exercise, TrainingSession, Meal } from "./storage"
 
 type WorkoutLogFromApi = {
   id: string
@@ -206,6 +206,22 @@ export async function deleteWorkoutLog(id: string): Promise<boolean> {
   } catch (err) {
     console.error("[Rulo API] deleteWorkoutLog error:", id, err)
     return false
+  }
+}
+
+/** Día tipo de la rutina del usuario ("Push 1", "Pull 1"...). */
+export type RoutineDay = { day: string; exercises: Exercise[] }
+
+/** Rutina del usuario por día tipo, con las series de la última vez que hizo cada ejercicio antes de dateStr. Vacía si no cargó ninguna o si falla la API. */
+export async function fetchRoutine(userId: string, dateStr: string): Promise<RoutineDay[]> {
+  try {
+    const res = await fetch(`/api/routines?${new URLSearchParams({ user_id: userId, date: dateStr })}`)
+    if (!res.ok) return []
+    const data = (await res.json()) as { success?: boolean; result?: RoutineDay[] }
+    return data.success && Array.isArray(data.result) ? data.result : []
+  } catch (err) {
+    console.error("[Rulo API] fetchRoutine error:", err)
+    return []
   }
 }
 

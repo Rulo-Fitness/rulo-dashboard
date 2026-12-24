@@ -3,28 +3,45 @@
 import { useEffect, useMemo, useState, useRef } from "react"
 import {
   getExercisesForDate,
+  getTrainingSessions,
   addExerciseToDate,
   updateExercise,
   deleteExercise,
   getTodayString,
   toLocalDateString,
   type Exercise,
+  type TrainingSession,
 } from "@/lib/storage"
 import { useAuth } from "@/lib/auth-context"
 import {
   fetchWorkoutLogsForDate,
   fetchWorkoutLogsByRange,
+  fetchRoutine,
   createWorkoutLog,
   updateWorkoutLog,
   deleteWorkoutLog,
+  type RoutineDay,
 } from "@/lib/api"
 import { useI18n } from "@/lib/i18n"
 import { useSubscription } from "@/lib/hooks/use-subscription"
-import { Plus, ChevronLeft, ChevronRight, ArrowLeft } from "lucide-react"
+import { Plus, ArrowLeft, Check, X } from "lucide-react"
 import { DeleteConfirmSheet, SwipeActionRow } from "@/components/swipe-action-row"
+import { GlassStage } from "@/components/glass-stage"
+import { WeekCard } from "@/components/week-card"
+import { GlassButton } from "@/components/liquid-glass/glass-button"
+import { GlassSelect } from "@/components/liquid-glass/glass-select"
 import { BicepStatic } from "@/components/ui/bicep-static"
 import { groupExercises, type ExerciseGroup } from "@/lib/exercise-groups"
-import { TrainingMirrorCard } from "@/components/training-mirror-card"
+import {
+  buildExerciseCatalog,
+  searchExercises,
+  type ExerciseSuggestion,
+  type SetValues,
+} from "@/lib/exercise-suggestions"
+import { TrainingMirrorCard, type MirrorSource } from "@/components/training-mirror-card"
+
+/** Desde cuándo se busca historial para sugerir ejercicios (anterior a cualquier registro). */
+const HISTORY_START = "2000-01-01"
 
 /** Días hacia atrás donde buscamos el mismo día de la semana, del más reciente al más viejo. */
 const MIRROR_OFFSETS = [-7, -14, -21, -28]
@@ -36,11 +53,13 @@ function shiftDate(dateStr: string, days: number): string {
 }
 
 /** Rutina espejo desde localStorage: primer día candidato (del más reciente al más viejo) con ejercicios. */
-function findLocalMirror(dateStr: string): { sourceDate: string; exercises: Exercise[] } | null {
+type Mirror = { source: MirrorSource; exercises: Exercise[] }
+
+function findLocalMirror(dateStr: string): Mirror | null {
   for (const offset of MIRROR_OFFSETS) {
     const sourceDate = shiftDate(dateStr, offset)
     const exercises = getExercisesForDate(sourceDate)
-    if (exercises.length > 0) return { sourceDate, exercises }
+    if (exercises.length > 0) return { source: { type: "date", date: sourceDate }, exercises }
   }
   return null
 }
@@ -76,8 +95,12 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   const [openSwipe, setOpenSwipe] = useState<SwipeTarget | null>(null)
   const [detailGroupKey, setDetailGroupKey] = useState<string | null>(null)
   const [addFormKey, setAddFormKey] = useState(0)
-  // Rutina del mismo día de la semana anterior, ofrecida como placeholder cada vez que el día queda vacío.
-  const [mirror, setMirror] = useState<{ sourceDate: string; exercises: Exercise[] } | null>(null)
+  // Rutina por día tipo del usuario. null = todavía cargando; [] = no tiene rutina.
+  const [routine, setRoutine] = useState<RoutineDay[] | null>(null)
+  // Ejercicios sugeridos como placeholder: el día tipo elegido o, sin rutina, el mismo día de la semana anterior.
+  const [mirror, setMirror] = useState<Mirror | null>(null)
+  // Todos los entrenos, de más reciente a más viejo: marcan la semana y alimentan las sugerencias del formulario.
+  const [history, setHistory] = useState<TrainingSession[]>([])
   const [mirrorPendingKeys, setMirrorPendingKeys] = useState<Set<string>>(new Set())
   const [mirrorAddAllPending, setMirrorAddAllPending] = useState(false)
   const [mirrorDraft, setMirrorDraft] = useState<Exercise | null>(null)
@@ -86,9 +109,19 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   // Día cuyo listado real ya está cargado — hasta entonces no se sabe si está vacío.
   const [loadedDate, setLoadedDate] = useState<string | null>(null)
   const mirrorLookupRef = useRef<string | null>(null)
-  const dateInputRef = useRef<HTMLInputElement>(null)
 
   const groups = useMemo(() => groupExercises(exercises), [exercises])
+  const exerciseCatalog = useMemo(
+    () => buildExerciseCatalog(history.filter((s) => s.date < selectedDate), routine ?? []),
+    [history, routine, selectedDate]
+  )
+  // El día a la vista se decide por su lista actual, que ya refleja lo recién agregado o borrado.
+  const trainedDates = useMemo(() => {
+    const dates = new Set(history.map((s) => s.date))
+    if (exercises.length > 0) dates.add(selectedDate)
+    else dates.delete(selectedDate)
+    return dates
+  }, [history, exercises.length, selectedDate])
   const detailGroup = detailGroupKey ? groups.find((g) => g.key === detailGroupKey) ?? null : null
 
   // Los fantasmas de un ejercicio que ya está registrado hoy no se muestran (evita duplicarlo).
@@ -135,6 +168,39 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   }, [showForm, detailGroupKey, onAddPanelChange])
 
   useEffect(() => {
+    setRoutine(user?.id ? null : [])
+  }, [user?.id])
+
+  useEffect(() => {
+    if (!user?.id) {
+      setHistory(
+        getTrainingSessions()
+          .sort((a, b) => b.date.localeCompare(a.date))
+      )
+      return
+    }
+    let cancelled = false
+    void fetchWorkoutLogsByRange(user.id, HISTORY_START, getTodayString()).then((sessions) => {
+      if (!cancelled) setHistory(sessions)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id, selectedDate])
+
+  // Se vuelve a pedir al cambiar de fecha: los pesos salen de lo último registrado antes de ese día.
+  useEffect(() => {
+    if (!user?.id) return
+    let cancelled = false
+    void fetchRoutine(user.id, selectedDate).then((days) => {
+      if (!cancelled) setRoutine(days)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id, selectedDate])
+
+  useEffect(() => {
     // Al cambiar de día se descarta el espejo anterior y se vuelve a habilitar la búsqueda.
     setMirror(null)
     setMirrorPendingKeys(new Set())
@@ -171,10 +237,12 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   }, [user?.id, selectedDate])
 
   // Cada vez que el día queda vacío (al abrirlo o tras borrar todo) se ofrece la rutina espejo completa.
+  // Con rutina cargada no hay búsqueda automática: el usuario elige el día tipo.
   useEffect(() => {
     if (loadedDate !== selectedDate || exercises.length > 0) return
     // Día vacío ⇒ todos los fantasmas vuelven a estar disponibles.
     setConsumedMirrorIds((prev) => (prev.size === 0 ? prev : new Set()))
+    if (routine === null || routine.length > 0) return
     // La rutina de origen se busca una sola vez por día; después se reusa la que ya está en memoria.
     if (mirrorLookupRef.current === selectedDate) return
     mirrorLookupRef.current = selectedDate
@@ -195,7 +263,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
         const candidates = new Set(MIRROR_OFFSETS.map((offset) => shiftDate(selectedDate, offset)))
         // fetchWorkoutLogsByRange devuelve las sesiones de más reciente a más vieja.
         const match = sessions.find((s) => candidates.has(s.date) && s.exercises.length > 0)
-        if (match) setMirror({ sourceDate: match.date, exercises: match.exercises })
+        if (match) setMirror({ source: { type: "date", date: match.date }, exercises: match.exercises })
       })
       .catch(() => {
         // Sin espejo disponible: queda el estado vacío de siempre.
@@ -203,7 +271,16 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     return () => {
       cancelled = true
     }
-  }, [loadedDate, selectedDate, exercises.length, user?.id])
+  }, [loadedDate, selectedDate, exercises.length, user?.id, routine])
+
+  const selectedRoutineDay = mirror?.source.type === "routine" ? mirror.source.day : null
+
+  const selectRoutineDay = (day: string | null) => {
+    const routineDay = routine?.find((r) => r.day === day)
+    if (!routineDay) return
+    setConsumedMirrorIds(new Set())
+    setMirror({ source: { type: "routine", day: routineDay.day }, exercises: routineDay.exercises })
+  }
 
   const refresh = (): Promise<void> => {
     if (user?.id) {
@@ -222,7 +299,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   }
 
   /**
-   * Registra variantes del espejo en el día actual. Los ids del espejo son de la semana pasada:
+   * Registra variantes del espejo en el día actual. Los ids del espejo son de la rutina o de otro día:
    * siempre se crean filas nuevas, nunca se actualizan las viejas.
    */
   const acceptMirrorVariants = async (variants: Exercise[]): Promise<void> => {
@@ -298,6 +375,43 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     setShowForm(true)
   }
 
+  /** Guarda los cambios de una serie. Devuelve si quedó guardado. */
+  const saveEditedExercise = async (exercise: Exercise): Promise<boolean> => {
+    if (user?.id) {
+      const { id, ...body } = exercise
+      if (!(await updateWorkoutLog(id, body))) return false
+      setExercises((prev) => prev.map((ex) => (ex.id === id ? exercise : ex)))
+      onUpdate()
+    } else {
+      updateExercise(selectedDate, exercise)
+      void refresh()
+    }
+    return true
+  }
+
+  /**
+   * Crea una fila por cada serie, en orden, todas con el mismo nombre. Corta en el primer fallo y
+   * devuelve cuántas guardó, para que el formulario deje solo las pendientes y reintentar no duplique.
+   */
+  const saveNewExercise = async (name: string, rows: SetValues[]): Promise<number> => {
+    if (user?.id) {
+      let saved = 0
+      for (const row of rows) {
+        const created = await createWorkoutLog(user.id, { date: selectedDate, name, ...row })
+        if (!created) break
+        saved++
+        setExercises((prev) => [...prev, { id: created.id, name, ...row }])
+      }
+      if (saved > 0) onUpdate()
+      if (saved < rows.length) return saved
+    } else {
+      for (const row of rows) addExerciseToDate(selectedDate, { name, ...row })
+      void refresh()
+    }
+    if (mirrorDraft) consumeMirrorId(mirrorDraft.id)
+    return rows.length
+  }
+
   const handleDeleteConfirm = async (exId: string) => {
     setDeletingExerciseId(null)
     setOpenSwipe(null)
@@ -334,12 +448,10 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     }
   }
 
-  const handleRenameGroup = async (group: ExerciseGroup, newName: string) => {
+  /** Renombra todas las series del grupo. Devuelve si quedó guardado. */
+  const handleRenameGroup = async (group: ExerciseGroup, newName: string): Promise<boolean> => {
     const trimmed = newName.trim()
-    if (!trimmed || trimmed === group.displayName) {
-      closeForm()
-      return
-    }
+    if (!trimmed || trimmed === group.displayName) return true
     // The group key is derived from the name, so keep the open detail screen in sync.
     if (detailGroupKey === group.key) setDetailGroupKey(trimmed.toLowerCase())
     if (user?.id) {
@@ -348,7 +460,6 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
         prev.map((ex) => (variantIds.has(ex.id) ? { ...ex, name: trimmed } : ex))
       )
       onUpdate()
-      closeForm()
       const results = await Promise.all(
         group.variants.map((v) =>
           updateWorkoutLog(v.id, { name: trimmed, sets: v.sets, reps: v.reps, weight: v.weight })
@@ -356,14 +467,15 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
       )
       if (results.some((ok) => !ok)) {
         await refresh()
+        return false
       }
     } else {
       for (const v of group.variants) {
         updateExercise(selectedDate, { ...v, name: trimmed })
       }
-      closeForm()
-      refresh()
+      void refresh()
     }
+    return true
   }
 
   const todayStr = getTodayString()
@@ -414,19 +526,19 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">{t("training.title")}</h1>
         </div>
-        <button
+        <GlassButton
+          material="tinted"
+          icon={<Plus strokeWidth={3} />}
           onClick={() => openForm(null)}
           disabled={!subActive}
-          className={`flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform active:scale-95 ${!subActive ? "opacity-40 pointer-events-none" : ""}`}
           aria-label={t("training.addExercise")}
-        >
-          <Plus className="h-5 w-5" strokeWidth={3} />
-        </button>
+          className="w-10 !px-0 bg-primary text-primary-foreground"
+        />
       </div>
 
       {/* Full-screen form — slides from right */}
       <div
-        className="fixed inset-0 z-50 bg-background transition-transform duration-300 ease-out"
+        className="fixed inset-0 z-50 wallpaper transition-transform duration-300 ease-out"
         style={{
           transform: showForm ? "translateX(0)" : "translateX(100%)",
           pointerEvents: showForm ? "auto" : "none",
@@ -452,68 +564,15 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
                 key={formKey}
                 mode={formMode === "rename" ? "rename" : "full"}
                 initial={formInitial}
-                selectedDate={selectedDate}
+                catalog={exerciseCatalog}
                 onSave={async (data) => {
                   if (renamingGroup) {
-                    await handleRenameGroup(renamingGroup, data.name)
-                    return
+                    return (await handleRenameGroup(renamingGroup, data.name)) ? 1 : 0
                   }
-                  if (user?.id) {
-                    let ok = false
-                    if (data.id) {
-                      ok = await updateWorkoutLog(data.id, {
-                        name: data.name,
-                        sets: data.sets,
-                        reps: data.reps,
-                        weight: data.weight,
-                      })
-                      if (ok) {
-                        setExercises((prev) =>
-                          prev.map((ex) =>
-                            ex.id === data.id
-                              ? { id: data.id!, name: data.name, sets: data.sets, reps: data.reps, weight: data.weight }
-                              : ex
-                          )
-                        )
-                        onUpdate()
-                      }
-                    } else {
-                      const created = await createWorkoutLog(user.id, {
-                        date: selectedDate,
-                        name: data.name,
-                        sets: data.sets,
-                        reps: data.reps,
-                        weight: data.weight,
-                      })
-                      if (created) {
-                        setExercises((prev) => [
-                          ...prev,
-                          {
-                            id: created.id,
-                            name: created.name ?? "",
-                            sets: created.sets ?? 0,
-                            reps: created.reps ?? 0,
-                            weight: created.weight ?? 0,
-                          },
-                        ])
-                        onUpdate()
-                        ok = true
-                      }
-                    }
-                    if (ok) {
-                      if (mirrorDraft) consumeMirrorId(mirrorDraft.id)
-                      closeForm()
-                    }
-                  } else {
-                    if (data.id) {
-                      updateExercise(selectedDate, { ...data, id: data.id })
-                    } else {
-                      addExerciseToDate(selectedDate, data)
-                    }
-                    if (mirrorDraft) consumeMirrorId(mirrorDraft.id)
-                    refresh()
-                    closeForm()
+                  if (data.id) {
+                    return (await saveEditedExercise({ id: data.id, name: data.name, ...data.rows[0] })) ? 1 : 0
                   }
+                  return saveNewExercise(data.name, data.rows)
                 }}
                 onCancel={closeForm}
                 hideHeader
@@ -525,7 +584,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
 
       {/* Detalle del grupo — pantalla para gestionar cada serie */}
       <div
-        className="fixed inset-0 z-40 bg-background transition-transform duration-300 ease-out"
+        className="fixed inset-0 z-40 wallpaper transition-transform duration-300 ease-out"
         style={{
           transform: detailGroup ? "translateX(0)" : "translateX(100%)",
           pointerEvents: detailGroup ? "auto" : "none",
@@ -550,7 +609,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
           </header>
           <div className="flex-1 overflow-y-auto px-4 py-5">
             {detailGroup && (
-              <div className="bg-card rounded-[28px] overflow-hidden card-shadow">
+              <div className=" rounded-[28px] overflow-hidden glass-panel">
                 {detailGroup.variants.map((v, vIdx) => {
                   const vTarget: SwipeTarget = { type: "variant", id: v.id }
                   return (
@@ -590,56 +649,38 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
         </div>
       </div>
 
-      {/* Selector de día */}
-      <div className="-mx-6 px-6 py-2">
-        <div className="flex items-center justify-between rounded-[32px] bg-card px-3 py-2 card-shadow">
-          <button
-            onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary active:scale-95"
-          >
-            <ChevronLeft className="h-5 w-5" />
-          </button>
-          <div className="relative cursor-pointer">
-            <span className={`pointer-events-none block rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors select-none ${isToday || isYesterday ? "bg-secondary text-foreground font-bold" : "text-foreground hover:bg-secondary"}`}>
-              {dateLabel}
-            </span>
-            <input
-              ref={dateInputRef}
-              type="date"
-              aria-label={dateLabel}
-              value={selectedDate}
-              max={getTodayString()}
-              onChange={(e) => {
-                const v = e.target.value
-                if (v && v <= getTodayString()) setSelectedDate(v)
-              }}
-              className="date-picker-input"
-              tabIndex={-1}
-            />
-          </div>
-          <button
-            onClick={() => {
-              const next = shiftDate(selectedDate, 1)
-              if (next <= getTodayString()) setSelectedDate(next)
-            }}
-            disabled={selectedDate >= getTodayString()}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronRight className="h-5 w-5" />
-          </button>
-        </div>
-      </div>
+      <GlassStage className="-mx-6 px-6">
+        <WeekCard
+          selectedDate={selectedDate}
+          dateLabel={dateLabel}
+          trainedDates={trainedDates}
+          onSelect={setSelectedDate}
+        />
+      </GlassStage>
+
+      {/* Selector de día tipo de la rutina */}
+      {routine && routine.length > 0 && (
+        <GlassSelect
+          label={<span className="sr-only">{t("training.routinePick")}</span>}
+          placeholder={t("training.routinePick")}
+          value={selectedRoutineDay}
+          onValueChange={selectRoutineDay}
+          disabled={!subActive || mirrorAddAllPending}
+          options={routine.map(({ day }) => ({ value: day, label: <span className="flex-1 text-center">{day}</span> }))}
+          className="w-full !gap-0 [&_[data-glass-host]]:relative [&_[data-glass-host]]:justify-center [&_[data-glass-host]>svg]:absolute [&_[data-glass-host]>svg]:right-5"
+        />
+      )}
 
       {/* Área de contenido: carga, vacío o lista */}
       <div className="flex min-h-0 flex-1 flex-col">
         {user?.id && apiLoading && (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-card py-12">
+          <div className="flex flex-col items-center justify-center rounded-[32px] glass-panel py-12">
             <p className="text-sm text-muted-foreground">Cargando entrenos…</p>
           </div>
         )}
 
         {!apiLoading && exercises.length === 0 && mirrorGroups.length === 0 && !showForm && (
-          <div className="bg-card rounded-[32px] px-8 py-9 card-shadow text-center">
+          <div className=" rounded-[32px] px-8 py-9 glass-panel text-center">
             <BicepStatic className="h-12 w-12 mx-auto mb-5 text-muted-foreground/25" />
             <p className="text-[17px] font-semibold tracking-tight text-foreground">{emptyTitle}</p>
             <p className="mx-auto mt-2 max-w-[240px] text-sm leading-5 text-muted-foreground">
@@ -649,7 +690,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
         )}
 
         {!apiLoading && exercises.length > 0 && (
-        <div className="bg-card rounded-[32px] overflow-hidden card-shadow">
+        <div className=" rounded-[32px] overflow-hidden glass-panel">
           {groups.map((group, gIdx) => {
             const isSingle = group.variants.length === 1
             // Barra completa cuando hay una subsección (este grupo o el anterior); si no, línea indentada.
@@ -767,12 +808,12 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
         </div>
         )}
 
-        {/* Rutina del mismo día de la semana anterior — placeholder, aún sin guardar */}
+        {/* Rutina sugerida — placeholder, aún sin guardar */}
         {!apiLoading && mirror && mirrorGroups.length > 0 && !showForm && (
           <div className={exercises.length > 0 ? "mt-4" : ""}>
             <TrainingMirrorCard
               groups={mirrorGroups}
-              sourceDate={mirror.sourceDate}
+              source={mirror.source}
               targetDate={selectedDate}
               disabled={!subActive}
               pendingKeys={mirrorPendingKeys}
@@ -813,13 +854,20 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   )
 }
 
-export type ExercisePayload = {
-  id?: string
-  name: string
-  sets: number
-  reps: number
-  weight: number
-}
+type ExercisePayload = { id?: string; name: string; rows: SetValues[] }
+
+/** Una fila del formulario, con los valores tal como se tipean. */
+type SetRow = { key: number; sets: string; reps: string; weight: string }
+
+/** Cuánto se ve "Guardado" antes de cerrar el formulario. */
+const SAVED_VISIBLE_MS = 700
+
+const SAVE_LABEL = {
+  idle: "register.save",
+  saving: "actions.saving",
+  saved: "actions.saved",
+  failed: "actions.saveFailed",
+} as const
 
 function parseDecimalInput(value: string) {
   const normalized = value.trim().replace(",", ".")
@@ -835,15 +883,16 @@ function parseIntegerInput(value: string) {
 
 function ExerciseForm({
   initial,
-  selectedDate,
+  catalog,
   onSave,
   onCancel,
   hideHeader = false,
   mode = "full",
 }: {
   initial?: Exercise | null
-  selectedDate: string
-  onSave: (data: ExercisePayload) => void | Promise<void>
+  catalog: ExerciseSuggestion[]
+  /** Devuelve cuántas filas quedaron guardadas; el formulario conserva las que falten. */
+  onSave: (data: ExercisePayload) => Promise<number>
   onCancel: () => void
   hideHeader?: boolean
   mode?: "full" | "rename"
@@ -852,39 +901,75 @@ function ExerciseForm({
   const formRef = useRef<HTMLFormElement>(null)
   const isEdit = Boolean(initial?.id)
   const [name, setName] = useState(initial?.name ?? "")
-  const [sets, setSets] = useState(initial?.sets?.toString() ?? "")
-  const [reps, setReps] = useState(initial?.reps?.toString() ?? "")
-  const [weight, setWeight] = useState(initial?.weight?.toString() ?? "")
+  const [rows, setRows] = useState<SetRow[]>([
+    {
+      key: 0,
+      sets: initial?.sets?.toString() ?? "",
+      reps: initial?.reps?.toString() ?? "",
+      weight: initial?.weight?.toString() ?? "",
+    },
+  ])
+  const nextRowKey = useRef(1)
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle")
+  const busy = status === "saving" || status === "saved"
 
-  useEffect(() => {
-    if (initial) {
-      setName(initial.name ?? "")
-      setSets(initial.sets?.toString() ?? "")
-      setReps(initial.reps?.toString() ?? "")
-      setWeight(initial.weight?.toString() ?? "")
-    } else {
-      setName("")
-      setSets("")
-      setReps("")
-      setWeight("")
-    }
-  }, [initial?.id, initial?.name, initial?.sets, initial?.reps, initial?.weight])
+  // Series escritas a mano (o que ya venían cargadas): elegir una sugerencia no las pisa.
+  const rowsEditedRef = useRef(Boolean(initial))
+  const [showSuggestions, setShowSuggestions] = useState(false)
+  const suggestions = useMemo(
+    () => (showSuggestions ? searchExercises(catalog, name) : []),
+    [showSuggestions, catalog, name]
+  )
 
-  const handleSubmit = (e: React.FormEvent) => {
+  /** Completa el nombre y, si es un alta y no se tocaron las series a mano, también las de la última vez. */
+  const pickSuggestion = (suggestion: ExerciseSuggestion) => {
+    setName(suggestion.name)
+    setShowSuggestions(false)
+    if (isEdit || mode === "rename") return
+    if (rowsEditedRef.current) return
+    setRows(
+      suggestion.lastSets.map(({ sets, reps, weight }) => ({
+        key: nextRowKey.current++,
+        sets: String(sets),
+        reps: String(reps),
+        weight: String(weight),
+      }))
+    )
+  }
+
+  const editRows = (update: (prev: SetRow[]) => SetRow[]) => {
+    rowsEditedRef.current = true
+    setRows(update)
+  }
+
+  const updateRow = (key: number, changes: Partial<SetRow>) =>
+    editRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...changes } : row)))
+
+  const closeTimer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(closeTimer.current), [])
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
-    if (mode === "rename") {
-      onSave({ name: name.trim(), sets: 0, reps: 0, weight: 0 })
-      return
-    }
-    const payload: ExercisePayload = {
+    if (!name.trim() || status === "saving" || status === "saved") return
+    // Las filas extra que quedaron vacías se ignoran.
+    const filled = rows.filter((row, i) => i === 0 || row.sets || row.reps || row.weight)
+    setStatus("saving")
+    const saved = await onSave({
       ...(isEdit && initial ? { id: initial.id } : {}),
       name: name.trim(),
-      sets: parseIntegerInput(sets),
-      reps: parseIntegerInput(reps),
-      weight: parseDecimalInput(weight),
+      rows: filled.map((row) => ({
+        sets: parseIntegerInput(row.sets),
+        reps: parseIntegerInput(row.reps),
+        weight: parseDecimalInput(row.weight),
+      })),
+    })
+    if (saved < filled.length) {
+      if (saved > 0) setRows(filled.slice(saved))
+      setStatus("failed")
+      return
     }
-    onSave(payload)
+    setStatus("saved")
+    closeTimer.current = window.setTimeout(onCancel, SAVED_VISIBLE_MS)
   }
 
   return (
@@ -897,58 +982,122 @@ function ExerciseForm({
           type="text"
           placeholder={t("training.exerciseName")}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value)
+            setShowSuggestions(true)
+          }}
+          autoComplete="off"
           className="h-12 w-full rounded-2xl bg-input px-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
           required
           autoFocus
         />
 
-        {mode === "full" && (
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">{t("training.sets")}</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                placeholder="0"
-                value={sets}
-                onChange={(e) => setSets(e.target.value)}
-                min="0"
-                className="h-12 w-full rounded-2xl bg-input px-2 text-center text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">{t("training.reps")}</label>
-              <input
-                type="number"
-                inputMode="numeric"
-                placeholder="0"
-                value={reps}
-                onChange={(e) => setReps(e.target.value)}
-                min="0"
-                className="h-12 w-full rounded-2xl bg-input px-2 text-center text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">{t("training.weightKg")}</label>
-              <input
-                type="text"
-                inputMode="decimal"
-                placeholder="0"
-                value={weight}
-                onChange={(e) => setWeight(e.target.value)}
-                className="h-12 w-full rounded-2xl bg-input px-2 text-center text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
-              />
-            </div>
-          </div>
+        {suggestions.length > 0 && (
+          <ul className="overflow-hidden rounded-2xl glass-panel">
+            {suggestions.map((suggestion, idx) => (
+              <li key={suggestion.key} className={idx > 0 ? "border-t border-border" : ""}>
+                <button
+                  type="button"
+                  onClick={() => pickSuggestion(suggestion)}
+                  className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left transition-colors active:bg-foreground/5"
+                >
+                  <span className="min-w-0 truncate text-sm font-medium text-foreground">{suggestion.name}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {suggestion.lastSets[0].sets}x{suggestion.lastSets[0].reps} · {suggestion.lastSets[0].weight}
+                    {t("unit.kg")}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
 
-        <button
+        {mode === "full" &&
+          rows.map((row, idx) => (
+            <div key={row.key} className="flex items-end gap-2">
+              <div className="grid min-w-0 flex-1 grid-cols-3 gap-3">
+                <div>
+                  {idx === 0 && (
+                    <p className="mb-1.5 text-xs font-medium text-muted-foreground">{t("training.sets")}</p>
+                  )}
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    placeholder="0"
+                    aria-label={`${t("training.sets")} ${idx + 1}`}
+                    value={row.sets}
+                    onChange={(e) => updateRow(row.key, { sets: e.target.value })}
+                    min="0"
+                    className="h-12 w-full rounded-2xl bg-input px-2 text-center text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
+                  />
+                </div>
+                <div>
+                  {idx === 0 && (
+                    <p className="mb-1.5 text-xs font-medium text-muted-foreground">{t("training.reps")}</p>
+                  )}
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    placeholder="0"
+                    aria-label={`${t("training.reps")} ${idx + 1}`}
+                    value={row.reps}
+                    onChange={(e) => updateRow(row.key, { reps: e.target.value })}
+                    min="0"
+                    className="h-12 w-full rounded-2xl bg-input px-2 text-center text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
+                  />
+                </div>
+                <div>
+                  {idx === 0 && (
+                    <p className="mb-1.5 text-xs font-medium text-muted-foreground">{t("training.weightKg")}</p>
+                  )}
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0"
+                    aria-label={`${t("training.weightKg")} ${idx + 1}`}
+                    value={row.weight}
+                    onChange={(e) => updateRow(row.key, { weight: e.target.value })}
+                    className="h-12 w-full rounded-2xl bg-input px-2 text-center text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-foreground/20"
+                  />
+                </div>
+              </div>
+              {rows.length > 1 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => editRows((prev) => prev.filter((r) => r.key !== row.key))}
+                  aria-label={`${t("training.removeSet")} ${idx + 1}`}
+                  className="flex h-12 w-10 shrink-0 items-center justify-center rounded-2xl text-muted-foreground transition-colors hover:bg-secondary active:scale-95"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              )}
+            </div>
+          ))}
+
+        {mode === "full" && !isEdit && (
+          <GlassButton
+            size="lg"
+            icon={<Plus strokeWidth={2.6} />}
+            iconPosition="start"
+            disabled={busy}
+            onClick={() => editRows((prev) => [...prev, { key: nextRowKey.current++, sets: "", reps: "", weight: "" }])}
+            className="w-full"
+          >
+            {t("training.addSet")}
+          </GlassButton>
+        )}
+
+        <GlassButton
           type="submit"
-          className="mt-2 flex h-14 w-full items-center justify-center rounded-2xl bg-foreground text-base font-bold text-background transition-colors active:scale-[0.99]"
+          size="lg"
+          material="tinted"
+          disabled={!name.trim()}
+          icon={status === "saved" ? <Check strokeWidth={2.6} /> : undefined}
+          className="mt-2 w-full bg-primary text-primary-foreground"
         >
-          {t("register.save")}
-        </button>
+          {t(SAVE_LABEL[status])}
+        </GlassButton>
     </form>
   )
 }

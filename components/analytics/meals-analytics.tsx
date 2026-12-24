@@ -164,7 +164,7 @@ export function MealsAnalytics({ meals, profile }: MealsAnalyticsProps) {
 
       {/* Calendar grid */}
       <section className="px-6 pt-3 animate-slide-up" style={{ animationDelay: "0.1s" }}>
-        <div className="bg-card rounded-[32px] p-6 card-shadow">
+        <div className=" rounded-[32px] p-6 glass-panel">
           {!hasData ? (
             <div className="py-10 text-center">
               <UtensilsCrossed size={36} className="mx-auto mb-3 text-muted-foreground/30" />
@@ -207,7 +207,7 @@ export function MealsAnalytics({ meals, profile }: MealsAnalyticsProps) {
 
       {/* Daily Average */}
       <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.15s" }}>
-        <div className="bg-card rounded-[32px] p-5 card-shadow">
+        <div className=" rounded-[32px] p-5 glass-panel">
           <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest mb-3">
             {t("analytics.avgDaily")}
           </p>
@@ -227,7 +227,7 @@ export function MealsAnalytics({ meals, profile }: MealsAnalyticsProps) {
 
       {/* Monthly Macros */}
       <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.2s" }}>
-        <div className="bg-card rounded-[32px] p-5 card-shadow">
+        <div className=" rounded-[32px] p-5 glass-panel">
           <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest mb-4">
             {t("analytics.avgMacros")}
           </p>
@@ -259,7 +259,7 @@ export function MealsAnalytics({ meals, profile }: MealsAnalyticsProps) {
 
       {/* Top Meals */}
       <section className="px-6 pt-4 pb-4 animate-slide-up" style={{ animationDelay: "0.25s" }}>
-        <div className="bg-card rounded-[32px] p-6 card-shadow">
+        <div className=" rounded-[32px] p-6 glass-panel">
           <div className="flex items-center gap-2 mb-4">
             <Trophy size={16} className="text-amber-500" />
             <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest">

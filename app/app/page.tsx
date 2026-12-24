@@ -35,7 +35,7 @@ export default function AppDashboardPage() {
   const { isActive: subActive } = useSubscription()
   const hasBestia = isBestiaPlan(user?.current_plan)
   const [mounted, setMounted] = useState(false)
-  const [activeTab, setActiveTab] = useState("analytics")
+  const [activeTab, setActiveTab] = useState("training")
   const [refreshKey, setRefreshKey] = useState(0)
   const [trainingAddPanelOpen, setTrainingAddPanelOpen] = useState(false)
   const [mealsPanelOpen, setMealsPanelOpen] = useState(false)
@@ -180,7 +180,7 @@ export default function AppDashboardPage() {
 
   if (!mounted) {
     return (
-      <main className="mx-auto min-h-[100lvh] max-w-lg bg-background pb-14 pt-3">
+      <main className="mx-auto min-h-[100lvh] max-w-lg pb-14 pt-3">
         <div className="flex flex-col gap-6 px-4 pb-6 animate-pulse">
           <div className="flex flex-col gap-1">
             <div className="h-8 w-48 rounded-md bg-secondary" />
@@ -200,10 +200,13 @@ export default function AppDashboardPage() {
   const contentFrozen = !subActive && activeTab !== "settings"
 
   return (
-    <>
+    // isolate: el fondo (-z-10) queda detrás del contenido pero delante del color del body.
+    // El fondo no va `fixed`: el vidrio dibuja lo fijo encima de todo y taparía lo que tiene detrás.
+    <div className="relative isolate">
+      <div aria-hidden className="wallpaper absolute inset-0 -z-10" />
       <TrainingSync onSynced={handleTrainingSynced} />
       {MEALS_ENABLED && hasBestia && <MealsSync onSynced={handleTrainingSynced} />}
-      <main className="mx-auto flex min-h-[100lvh] max-w-md flex-1 flex-col bg-background pb-16 pt-3 overflow-visible touch-manipulation pointer-events-auto" style={{ touchAction: "pan-y" }}>
+      <main className="mx-auto flex min-h-[100lvh] max-w-md flex-1 flex-col pb-28 pt-3 overflow-visible touch-manipulation pointer-events-auto" style={{ touchAction: "pan-y" }}>
         <SubscriptionBanner onUpgrade={() => { setUpgradeViewVisible(true); setUpgradeViewOpen(true) }} />
         {contentFrozen && (
           <div className="mx-6 my-2 flex items-center gap-3">
@@ -237,8 +240,6 @@ export default function AppDashboardPage() {
                 setUpgradeViewVisible(true)
                 setUpgradeViewOpen(true)
               }}
-              recapOpen={recapOpen}
-              recapSource={recapSource}
             />
           )}
           {activeTab === "training" && (
@@ -370,6 +371,6 @@ export default function AppDashboardPage() {
         onTabChange={handleTabChange}
         hidden={trainingAddPanelOpen || mealsPanelOpen || recapOpen || settingsOverlayOpen || subscriptionViewVisible || upgradeViewVisible || Boolean(gateOverlay) || navHiddenByScroll}
       />
-    </>
+    </div>
   )
 }

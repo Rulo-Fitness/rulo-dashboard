@@ -100,7 +100,7 @@ export function SubscriptionManageView({
 
   return (
     <main
-      className="no-scrollbar fixed inset-0 z-40 mx-auto flex min-h-[100lvh] max-w-md flex-col overflow-y-auto overscroll-contain bg-background px-6 pb-28 pt-6 transition-transform duration-300 ease-out"
+      className="no-scrollbar fixed inset-0 z-40 mx-auto flex min-h-[100lvh] max-w-md flex-col overflow-y-auto overscroll-contain wallpaper px-6 pb-28 pt-6 transition-transform duration-300 ease-out"
       style={{ transform: isEntered ? "translateX(0)" : "translateX(100%)" }}
     >
       <header className="flex items-center justify-between">
@@ -121,7 +121,7 @@ export function SubscriptionManageView({
       </header>
 
       <div className="mt-8 flex min-h-0 flex-1 flex-col">
-        <section className="rounded-[32px] bg-card p-6 card-shadow">
+        <section className="rounded-[32px] p-6 glass-panel">
           <div className="flex items-start gap-4">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary">
               {leadingIcon}

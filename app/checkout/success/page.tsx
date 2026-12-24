@@ -44,7 +44,7 @@ export default function CheckoutSuccessPage() {
   }, [user?.id, updateUser])
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4">
+    <main className="flex min-h-dvh flex-col items-center justify-center wallpaper px-4">
       <div className="w-full max-w-sm space-y-6 text-center">
         {confirmed ? (
           <>

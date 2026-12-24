@@ -5,6 +5,8 @@ import Link from "next/link"
 import { motion } from "motion/react"
 import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
+import { GlassStage, STAGE_FROST } from "@/components/glass-stage"
+import { GlassCard } from "@/components/liquid-glass/glass-card"
 import { useI18n } from "@/lib/i18n"
 import { useAuth } from "@/lib/auth-context"
 import { useSubscription } from "@/lib/hooks/use-subscription"
@@ -79,7 +81,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function SettingsGroup({ children }: { children: React.ReactNode }) {
   const items = Array.isArray(children) ? children.filter(Boolean) : [children]
   return (
-    <div className="rounded-[32px] bg-card overflow-hidden card-shadow">
+    <div className="rounded-[32px] overflow-hidden glass-panel">
       {items.map((child, i) => (
         <div key={i}>
           {i > 0 && <div className="ml-[76px] mr-5 h-px bg-border" />}
@@ -173,7 +175,7 @@ function FieldRow({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`flex w-full items-center gap-4 px-5 min-h-[56px] py-3 bg-card text-left transition-colors active:bg-secondary/60 ${disabled ? "opacity-50 pointer-events-none" : ""}`}
+      className={`flex w-full items-center gap-4 px-5 min-h-[56px] py-3 text-left transition-colors active:bg-secondary/60 ${disabled ? "opacity-50 pointer-events-none" : ""}`}
     >
       <IconBox>{icon}</IconBox>
       <span className="min-w-0 flex-1 truncate text-[15px] leading-tight text-foreground">{label}</span>
@@ -391,35 +393,45 @@ export function ProfileView({
         </h1>
       </div>
 
-      <button
-        type="button"
-        onClick={onOpenSubscription}
-        className="flex items-center gap-4 rounded-[32px] bg-card px-5 py-5 text-left card-shadow transition-colors active:bg-secondary/60"
-      >
+      <GlassStage className="-mx-6 px-6">
+        <GlassCard
+          live
+          tintAmount={STAGE_FROST}
+          role="button"
+          tabIndex={0}
+          onClick={onOpenSubscription}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return
+            e.preventDefault()
+            onOpenSubscription()
+          }}
+          className="flex cursor-pointer items-center gap-4 px-5 py-5 text-left"
+        >
         <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-secondary">
-          <User className="h-6 w-6 text-foreground" strokeWidth={2.2} />
+          <User className="h-6 w-6" strokeWidth={2.2} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="mb-3 inline-flex items-center gap-2">
             <Crown className="h-3.5 w-3.5 text-[#D4A017]" strokeWidth={2.2} />
-            <span className="text-[12px] font-medium text-foreground">{subscriptionStatusLabel}</span>
+            <span className="text-[12px] font-medium">{subscriptionStatusLabel}</span>
           </div>
-          <p className="truncate text-[18px] font-bold tracking-tight text-foreground">
+          <p className="truncate text-[18px] font-bold tracking-tight">
             {profile.name || user?.name || t("profile.yourProfile")}
           </p>
           {user?.phone && (
-            <p className="mt-1 truncate text-[13px] text-muted-foreground">{user.phone}</p>
+            <p className="mt-1 truncate text-[13px] opacity-90">{user.phone}</p>
           )}
         </div>
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/40" />
-      </button>
+        <ChevronRight className="h-4 w-4 shrink-0 opacity-50" />
+        </GlassCard>
+      </GlassStage>
 
       {showChatWithRulo && (
         <Link
           href={WHATSAPP_RULO_URL}
           target="_blank"
           rel="noreferrer"
-          className="group flex items-center gap-4 rounded-[24px] border border-border bg-card px-5 py-4 text-left card-shadow transition-colors active:bg-secondary/60"
+          className="group flex items-center gap-4 rounded-[24px] border border-border px-5 py-4 text-left glass-panel transition-colors active:bg-secondary/60"
         >
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary">
             <img src="/whatsapp-outline.webp" alt="" className="h-6 w-6 shrink-0 object-contain" />
@@ -490,11 +502,7 @@ export function ProfileView({
                   aria-hidden
                 />
               </>
-            ) : (
-              <>
-                <div className="absolute inset-0 bg-card" />
-              </>
-            )}
+            ) : null}
             <div className="relative z-10 flex w-full items-center gap-4">
               <IconBox>
                 {hasBestia ? <Trophy className="h-5 w-5 text-foreground" strokeWidth={2.2} /> : <Lock className="h-5 w-5 text-muted-foreground" strokeWidth={2.2} />}
@@ -683,7 +691,7 @@ export function ProfileView({
                   <button
                     type="button"
                     onClick={handleExportCopy}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-secondary py-3 text-[15px] font-bold text-foreground active:opacity-75"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-full bg-secondary py-3 text-[15px] font-bold text-foreground active:opacity-75"
                   >
                     {exportDone === "copied" ? (
                       <>
@@ -700,7 +708,7 @@ export function ProfileView({
                   <button
                     type="button"
                     onClick={handleExportDownload}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-primary py-3 text-[15px] font-bold text-primary-foreground active:opacity-75"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-full bg-primary py-3 text-[15px] font-bold text-primary-foreground active:opacity-75"
                   >
                     {exportDone === "downloaded" ? (
                       <>

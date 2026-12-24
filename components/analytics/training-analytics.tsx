@@ -1,28 +1,23 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { motion } from "motion/react"
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts"
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
+import { GlassStage, STAGE_FROST } from "@/components/glass-stage"
+import { GlassCard } from "@/components/liquid-glass/glass-card"
+import { GlassSelect } from "@/components/liquid-glass/glass-select"
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs"
 import { useI18n } from "@/lib/i18n"
 import type { TrainingSession } from "@/lib/storage"
-import { TrendingUp, BarChart3, Flame, Calendar, Trophy, Lock, ChevronDown, Sparkles } from "lucide-react"
+import { TrendingUp, BarChart3, Flame, Calendar, Trophy, Lock } from "lucide-react"
 
 interface TrainingAnalyticsProps {
   sessions: TrainingSession[]
   onOpenRecap: () => void
-  recapMorphEnabled?: boolean
   recapAvailable?: boolean
 }
 
 type Range = "1M" | "3M" | "all"
-
-const recapTransition = {
-  type: "spring",
-  stiffness: 230,
-  damping: 28,
-  mass: 1,
-} as const
 
 function getRangeDate(range: Range): string | null {
   if (range === "all") return null
@@ -53,17 +48,17 @@ function getWeekDays(): string[] {
 }
 
 const weekChartConfig = {
-  volume: { label: "Volume", color: "var(--foreground)" },
+  volume: { label: "Volume", color: "var(--primary)" },
 } satisfies ChartConfig
 
 const freqChartConfig = {
-  days: { label: "Days", color: "var(--foreground)" },
+  days: { label: "Days", color: "var(--primary)" },
 } satisfies ChartConfig
 
 const chartConfig = {
   weight: {
     label: "Weight",
-    color: "var(--foreground)",
+    color: "var(--primary)",
   },
 } satisfies ChartConfig
 
@@ -79,7 +74,6 @@ function getMondayOfWeek(date: Date): Date {
 export function TrainingAnalytics({
   sessions,
   onOpenRecap,
-  recapMorphEnabled = true,
   recapAvailable = false,
 }: TrainingAnalyticsProps) {
   const { t } = useI18n()
@@ -117,6 +111,7 @@ export function TrainingAnalytics({
 
   // Set default exercise
   const activeExercise = selectedExercise || exerciseNames[0]?.key || ""
+  const activeExerciseName = exerciseNames.find((e) => e.key === activeExercise)?.display ?? ""
   const rangeOptions = useMemo(
     () => ([
       { key: "1M" as const, label: t("analytics.1month") },
@@ -274,89 +269,49 @@ export function TrainingAnalytics({
 
   return (
     <div className="flex flex-col gap-0">
-      <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.05s" }}>
-        <button
-          type="button"
-          onClick={onOpenRecap}
-          className="group relative w-full overflow-hidden rounded-[30px] border border-white/10 p-5 text-left shadow-[0_0_30px_rgba(168,85,247,0.15)] dark:shadow-[0_0_30px_rgba(255,107,0,0.15)] transition-transform active:scale-[0.99]"
-        >
-          {recapMorphEnabled ? (
-            <>
-              <motion.div
-                layoutId="training-recap-shell"
-                transition={recapTransition}
-                className="absolute inset-0 bg-gradient-to-r from-purple-500 via-purple-400 to-pink-400 dark:from-[#FF6B00] dark:via-[#FF8C33] dark:to-[#CC5500]"
-              />
-              <motion.div
-                layoutId="training-recap-glow"
-                transition={recapTransition}
-                className="absolute inset-0 bg-black/40"
-                aria-hidden
-              />
-            </>
-          ) : (
-            <>
-              <div className="absolute inset-0 bg-gradient-to-r from-purple-500 via-purple-400 to-pink-400 dark:from-[#FF6B00] dark:via-[#FF8C33] dark:to-[#CC5500]" />
-              <div className="absolute inset-0 bg-black/40" aria-hidden />
-            </>
-          )}
-          <div className="relative z-10 flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-white">
-                <Sparkles className="h-3.5 w-3.5" strokeWidth={2.4} />
-                {t("gate.recapComingSoonTitle")}
-              </span>
-              <h2 className="mt-4 text-[24px] font-black leading-[1] tracking-[-0.04em] text-white">
-                {t("analytics.recapMockCta")}
-              </h2>
-              <p className="mt-3 max-w-[260px] text-sm leading-5 text-white/70">
-                {recapAvailable ? t("analytics.recapMockAvailableHint") : t("analytics.recapMockLockedHint")}
-              </p>
-            </div>
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-white transition-transform duration-300 group-hover:scale-105">
-              {recapAvailable ? (
-                <Trophy className="h-5 w-5" strokeWidth={2.2} />
-              ) : (
-                <Lock className="h-5 w-5" strokeWidth={2.2} />
-              )}
-            </div>
-          </div>
-        </button>
-      </section>
+      <GlassStage className="px-6">
+        <div className="grid grid-cols-2 gap-5">
+          {[
+            { icon: TrendingUp, value: pr, unit: "kg", label: t("analytics.personalRecord") },
+            { icon: BarChart3, value: sessionCount, unit: "", label: t("analytics.sessions") },
+          ].map(({ icon: Icon, value, unit, label }) => (
+            <GlassCard key={label} live tintAmount={STAGE_FROST} className="flex h-40 flex-col justify-between p-4">
+              <Icon className="h-5 w-5" strokeWidth={2.4} />
+              <div>
+                <p className="text-[40px] font-bold leading-none tracking-[-0.04em] tabular-nums">
+                  {value}
+                  {unit && <span className="ml-1 text-base font-semibold tracking-normal opacity-70">{unit}</span>}
+                </p>
+                <p className="mt-1.5 text-[13px] font-semibold">{label}</p>
+                <p className="truncate text-[12px] opacity-90">{activeExerciseName}</p>
+              </div>
+            </GlassCard>
+          ))}
+        </div>
+      </GlassStage>
 
       {/* Chart card with controls */}
       <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.07s" }}>
-        <div className="bg-card rounded-[32px] px-5 pb-5 pt-6 card-shadow">
+        <div className=" rounded-[32px] px-5 pb-5 pt-6 glass-panel">
           {hasData && (
-            <div className="mb-4 flex items-center gap-2.5">
-              <div className="relative min-w-0 basis-[40%]">
-                <select
-                  value={range}
-                  onChange={(e) => setRange(e.target.value as Range)}
-                  className="h-10 w-full appearance-none rounded-full bg-secondary pl-4 pr-9 text-left text-[13px] font-semibold leading-[40px] text-foreground outline-none"
-                >
-                  {rangeOptions.map((option) => (
-                    <option key={option.key} value={option.key}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={14} strokeWidth={2.5} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-foreground" />
-              </div>
-              <div className="relative min-w-0 basis-[60%]">
-                <select
-                  value={activeExercise}
-                  onChange={(e) => setSelectedExercise(e.target.value)}
-                  className="h-10 w-full appearance-none rounded-full bg-secondary pl-4 pr-9 text-left text-[13px] font-semibold leading-[40px] text-foreground outline-none"
-                >
-                  {exerciseNames.map((ex) => (
-                    <option key={ex.key} value={ex.key}>
-                      {ex.display}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={14} strokeWidth={2.5} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-foreground" />
-              </div>
+            <div className="mb-5 flex flex-col gap-3">
+              <GlassSelect
+                label={<span className="sr-only">{t("training.exerciseName")}</span>}
+                search={t("training.searchExercise")}
+                empty={t("analytics.noData")}
+                value={activeExercise}
+                onValueChange={(key) => key && setSelectedExercise(key)}
+                options={exerciseNames.map((ex) => ({ value: ex.key, label: ex.display }))}
+                className="w-full !gap-0"
+              />
+              <GlassTabs
+                aria-label={t("analytics.range")}
+                size="lg"
+                value={range}
+                onValueChange={setRange}
+                options={rangeOptions.map(({ key, label }) => ({ value: key, label }))}
+                className="w-full [&>[role=radio]]:flex-1"
+              />
             </div>
           )}
 
@@ -372,11 +327,11 @@ export function TrainingAnalytics({
             </div>
           ) : (
             <ChartContainer config={chartConfig} className="h-[240px] w-full">
-              <AreaChart data={chartData} margin={{ top: 8, right: 0, bottom: 4, left: -20 }}>
+              <AreaChart data={chartData} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
                 <defs>
                   <linearGradient id="weightGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--foreground)" stopOpacity={0.2} />
-                    <stop offset="100%" stopColor="var(--foreground)" stopOpacity={0} />
+                    <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border/30" />
@@ -387,10 +342,10 @@ export function TrainingAnalytics({
                   axisLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fill: "var(--muted-foreground)", dx: -10 }}
+                  tick={{ fontSize: 10, fill: "var(--muted-foreground)", dx: -4 }}
                   tickLine={false}
                   axisLine={false}
-                  width={56}
+                  width={48}
                   domain={["dataMin - 5", "dataMax + 5"]}
                   tickFormatter={(v: number) => `${v} kg`}
                 />
@@ -399,7 +354,7 @@ export function TrainingAnalytics({
                     if (!active || !payload?.length) return null
                     const p = payload[0].payload as (typeof chartData)[0]
                     return (
-                      <div className="rounded-xl bg-background border border-border/50 px-3 py-2 shadow-xl text-xs">
+                      <div className="rounded-2xl bg-card border border-border px-3 py-2 shadow-xl text-xs">
                         <p className="font-semibold">{p.date}</p>
                         <p className="text-muted-foreground">{p.weight} kg</p>
                       </div>
@@ -409,10 +364,10 @@ export function TrainingAnalytics({
                 <Area
                   type="monotone"
                   dataKey="weight"
-                  stroke="var(--foreground)"
+                  stroke="var(--primary)"
                   strokeWidth={2.5}
                   fill="url(#weightGradient)"
-                  dot={{ r: 4, fill: "var(--foreground)" }}
+                  dot={{ r: 4, fill: "var(--primary)" }}
                   activeDot={{ r: 6 }}
                 />
               </AreaChart>
@@ -421,31 +376,9 @@ export function TrainingAnalytics({
         </div>
       </section>
 
-      {/* PR + Sessions row */}
-      <section className="grid grid-cols-2 gap-3 px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.13s" }}>
-        <div className="bg-card rounded-[20px] p-5 card-shadow text-center">
-          <TrendingUp size={20} className="mx-auto mb-2 text-emerald-500" />
-          <span className="text-2xl font-black tracking-tighter" style={{ fontVariantNumeric: "tabular-nums" }}>
-            {pr} <span className="text-sm font-bold text-muted-foreground">kg</span>
-          </span>
-          <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest pt-1">
-            {t("analytics.personalRecord")}
-          </p>
-        </div>
-        <div className="bg-card rounded-[20px] p-5 card-shadow text-center">
-          <BarChart3 size={20} className="mx-auto mb-2 text-blue-500" />
-          <span className="text-2xl font-black tracking-tighter" style={{ fontVariantNumeric: "tabular-nums" }}>
-            {sessionCount}
-          </span>
-          <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest pt-1">
-            {t("analytics.sessions")}
-          </p>
-        </div>
-      </section>
-
       {/* Top exercises */}
       <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.15s" }}>
-        <div className="bg-card rounded-[32px] p-6 card-shadow">
+        <div className=" rounded-[32px] p-6 glass-panel">
           <div className="flex items-center gap-2 mb-4">
             <Trophy size={16} className="text-amber-500" />
             <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest">
@@ -477,7 +410,7 @@ export function TrainingAnalytics({
 
       {/* Weekly frequency chart */}
       <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.17s" }}>
-        <div className="bg-card rounded-[32px] p-6 card-shadow">
+        <div className=" rounded-[32px] p-6 glass-panel">
           <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest mb-3">
             {t("analytics.weeklyFrequency")}
           </p>
@@ -492,12 +425,35 @@ export function TrainingAnalytics({
               <YAxis domain={[0, 7]} hide />
               <Bar
                 dataKey="days"
-                fill="var(--foreground)"
+                fill="var(--primary)"
                 radius={[6, 6, 0, 0]}
               />
             </BarChart>
           </ChartContainer>
         </div>
+      </section>
+
+      <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.19s" }}>
+        <button
+          type="button"
+          onClick={onOpenRecap}
+          className="flex w-full items-center gap-4 rounded-[32px] p-5 text-left glass-panel transition-transform active:scale-[0.99]"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-secondary">
+            {recapAvailable ? <Trophy className="h-5 w-5" strokeWidth={2.2} /> : <Lock className="h-5 w-5" strokeWidth={2.2} />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center justify-between gap-2">
+              <span className="truncate text-[15px] font-semibold text-foreground">{t("analytics.recapMockCta")}</span>
+              <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 text-[11px] font-semibold text-foreground">
+                {t("gate.recapComingSoonTitle")}
+              </span>
+            </span>
+            <span className="mt-0.5 block text-[13px] leading-5 text-muted-foreground">
+              {recapAvailable ? t("analytics.recapMockAvailableHint") : t("analytics.recapMockLockedHint")}
+            </span>
+          </span>
+        </button>
       </section>
     </div>
   )

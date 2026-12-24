@@ -122,7 +122,12 @@ export function SwipeActionRow({
   }
 
   return (
-    <div ref={rowRef} className={`relative overflow-hidden bg-card ${className ?? ""}`}>
+    <div ref={rowRef} className={`relative overflow-hidden ${className ?? ""}`}>
+      {/* La fila es translúcida: las acciones ocupan solo el ancho que la fila ya dejó libre. */}
+      <div
+        className="absolute inset-y-0 right-0 overflow-hidden transition-[width] duration-200 ease-out"
+        style={{ width: -offset }}
+      >
       <div className="absolute inset-y-0 right-0 flex" style={{ width: actionWidth }}>
         {mode === "view" ? (
           <button
@@ -149,7 +154,7 @@ export function SwipeActionRow({
               type="button"
               disabled={disabled}
               onClick={onDelete}
-              className="flex w-[76px] flex-col items-center justify-center gap-1 bg-foreground/12 text-foreground transition-colors active:brightness-95 disabled:opacity-40 dark:bg-foreground/18"
+              className="flex w-[76px] flex-col items-center justify-center gap-1 bg-destructive text-destructive-foreground transition-colors active:brightness-95 disabled:opacity-40"
             >
               <Trash className="h-5 w-5" strokeWidth={2.4} />
               <span className="text-[11px] font-semibold">{deleteLabel}</span>
@@ -168,13 +173,14 @@ export function SwipeActionRow({
           </>
         )}
       </div>
+      </div>
 
       <div
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
-        className="relative bg-card transition-transform duration-200 ease-out"
+        className="relative transition-transform duration-200 ease-out"
         style={{
           transform: `translateX(${offset}px)`,
           touchAction: "pan-y",
@@ -243,7 +249,7 @@ export function DeleteConfirmSheet({
             <button
               type="button"
               onClick={onConfirm}
-              className="flex h-12 w-full items-center justify-center rounded-full bg-foreground px-4 text-[15px] font-semibold text-background active:scale-[0.99]"
+              className="flex h-12 w-full items-center justify-center rounded-full bg-destructive px-4 text-[15px] font-semibold text-destructive-foreground active:scale-[0.99]"
             >
               {confirmLabel}
             </button>

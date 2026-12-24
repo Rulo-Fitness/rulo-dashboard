@@ -198,7 +198,7 @@ export function MealsView({ onUpdate, onMealPanelChange }: MealsViewProps) {
 
       {/* Full-screen form — slides from right */}
       <div
-        className="fixed inset-0 z-50 bg-background transition-transform duration-300 ease-out"
+        className="fixed inset-0 z-50 wallpaper transition-transform duration-300 ease-out"
         style={{
           transform: showForm ? "translateX(0)" : "translateX(100%)",
           pointerEvents: showForm ? "auto" : "none",
@@ -293,7 +293,7 @@ export function MealsView({ onUpdate, onMealPanelChange }: MealsViewProps) {
 
       {/* Selector de día */}
       <div className="-mx-6 px-6 py-2">
-        <div className="flex items-center justify-between rounded-[32px] bg-card px-3 py-2 card-shadow">
+        <div className="flex items-center justify-between rounded-[32px] px-3 py-2 glass-panel">
           <button
             onClick={() => setSelectedDate(shiftDate(selectedDate, -1))}
             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-secondary active:scale-95"
@@ -331,7 +331,7 @@ export function MealsView({ onUpdate, onMealPanelChange }: MealsViewProps) {
       </div>
 
       {/* Nutrition Summary — arc gauge + macros */}
-      <div className="rounded-[32px] bg-card pt-1 px-5 pb-10 card-shadow">
+      <div className="rounded-[32px] pt-1 px-5 pb-10 glass-panel">
         {/* Arc gauge */}
         <div className="relative -mt-8 mx-auto" style={{ width: "100%", maxWidth: "320px", height: "210px" }}>
           <svg viewBox="0 0 320 210" className="w-full h-full">
@@ -420,7 +420,7 @@ export function MealsView({ onUpdate, onMealPanelChange }: MealsViewProps) {
       </div>
 
       {filteredMeals.length === 0 && !showForm && (
-        <div className="bg-card rounded-[32px] px-8 py-9 card-shadow text-center">
+        <div className=" rounded-[32px] px-8 py-9 glass-panel text-center">
           <BananaStatic className="h-12 w-12 mx-auto mb-5 text-muted-foreground/25" />
           <p className="text-[17px] font-semibold tracking-tight text-foreground">{emptyTitle}</p>
           <p className="mx-auto mt-2 max-w-[240px] text-sm leading-5 text-muted-foreground">
@@ -431,7 +431,7 @@ export function MealsView({ onUpdate, onMealPanelChange }: MealsViewProps) {
 
       {/* Meal list */}
       {filteredMeals.length > 0 && (
-        <div className="bg-card rounded-[32px] overflow-hidden card-shadow">
+        <div className=" rounded-[32px] overflow-hidden glass-panel">
           {filteredMeals.map((meal, idx) => (
             <div key={meal.id}>
               {idx > 0 && <div className="ml-[76px] mr-5 h-px bg-border" />}

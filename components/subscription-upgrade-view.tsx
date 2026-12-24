@@ -94,7 +94,7 @@ export function SubscriptionUpgradeView({ isOpen, onCloseComplete }: Subscriptio
   return (
     <>
     <main
-      className={`no-scrollbar fixed inset-0 z-50 mx-auto flex min-h-[100lvh] max-w-md flex-col overscroll-contain bg-background px-6 pt-6 transition-transform duration-300 ease-out ${selectedPlan ? "overflow-hidden" : "overflow-y-auto"}`}
+      className={`no-scrollbar fixed inset-0 z-50 mx-auto flex min-h-[100lvh] max-w-md flex-col overscroll-contain wallpaper px-6 pt-6 transition-transform duration-300 ease-out ${selectedPlan ? "overflow-hidden" : "overflow-y-auto"}`}
       style={{ transform: isEntered ? "translateX(0)" : "translateX(100%)" }}
     >
       <header className="flex items-center justify-between">
@@ -132,7 +132,7 @@ export function SubscriptionUpgradeView({ isOpen, onCloseComplete }: Subscriptio
                 const isBlocked = isCurrentPlan || Boolean(isDowngrade) || isMaxPlan
 
                 return (
-                  <section key={plan.name} className="rounded-[32px] bg-card p-5 card-shadow">
+                  <section key={plan.name} className="rounded-[32px] p-5 glass-panel">
                     <div className="flex items-start justify-between gap-4">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -237,7 +237,7 @@ export function SubscriptionUpgradeView({ isOpen, onCloseComplete }: Subscriptio
               onChange={(e) => { setPayerEmail(e.target.value); setError("") }}
               placeholder="tu@email.com"
               aria-label={t("subscription.emailLabel")}
-              className="flex h-12 w-full rounded-2xl border border-border bg-background px-4 text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              className="flex h-12 w-full rounded-2xl border border-border bg-transparent dark:bg-input/30 px-4 text-[15px] text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
 

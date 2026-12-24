@@ -22,11 +22,9 @@ interface AnalyticsViewProps {
   refreshKey: number
   onNavigate?: (tab: string) => void
   onOpenRecap: () => void
-  recapOpen: boolean
-  recapSource: "analytics" | "settings" | null
 }
 
-export function AnalyticsView({ refreshKey, onOpenRecap, onUpgrade, recapOpen, recapSource }: AnalyticsViewProps) {
+export function AnalyticsView({ refreshKey, onOpenRecap, onUpgrade }: AnalyticsViewProps) {
   const { t } = useI18n()
   const { user } = useAuth()
   const hasBestia = isBestiaPlan(user?.current_plan)
@@ -60,10 +58,10 @@ export function AnalyticsView({ refreshKey, onOpenRecap, onUpgrade, recapOpen, r
           <div className="h-5 w-16 rounded-md bg-secondary" />
         </div>
         <div className="h-10 w-48 mx-auto rounded-full bg-secondary" />
-        <div className="h-64 rounded-[32px] bg-card" />
+        <div className="h-64 rounded-[32px] glass-panel" />
         <div className="grid grid-cols-2 gap-3">
-          <div className="h-24 rounded-[20px] bg-card" />
-          <div className="h-24 rounded-[20px] bg-card" />
+          <div className="h-24 rounded-[28px] glass-panel" />
+          <div className="h-24 rounded-[28px] glass-panel" />
         </div>
       </div>
     )
@@ -113,7 +111,6 @@ export function AnalyticsView({ refreshKey, onOpenRecap, onUpgrade, recapOpen, r
         <TrainingAnalytics
           sessions={sessions}
           onOpenRecap={onOpenRecap}
-          recapMorphEnabled={recapSource === "analytics" || (recapOpen && recapSource === "analytics")}
           recapAvailable={hasBestia}
         />
       )}

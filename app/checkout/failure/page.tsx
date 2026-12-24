@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 
 export default function CheckoutFailurePage() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center bg-background px-4">
+    <main className="flex min-h-dvh flex-col items-center justify-center wallpaper px-4">
       <div className="w-full max-w-sm space-y-6 text-center">
         <div className="text-5xl">😕</div>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">

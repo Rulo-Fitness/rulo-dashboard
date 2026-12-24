@@ -25,7 +25,7 @@ export function PhoneInput({
   placeholder,
 }: PhoneInputProps) {
   return (
-    <div className="flex h-12 overflow-hidden rounded-2xl border border-border/60 bg-background shadow-xs transition-colors focus-within:border-white focus-within:ring-[1.5px] focus-within:ring-white/80">
+    <div className="flex h-12 overflow-hidden rounded-2xl border border-border/60 bg-transparent dark:bg-input/30 shadow-xs transition-colors focus-within:border-white focus-within:ring-[1.5px] focus-within:ring-white/80">
       {lockedCountryCode ? (
         <div className="flex h-12 items-center border-0 bg-muted/50 px-4 text-sm font-medium text-foreground">
           🇦🇷 {countryCode}

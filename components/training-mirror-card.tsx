@@ -1,6 +1,7 @@
 "use client"
 
 import { Check } from "lucide-react"
+import { GlassButton } from "@/components/liquid-glass/glass-button"
 import { useI18n } from "@/lib/i18n"
 import { BicepStatic } from "@/components/ui/bicep-static"
 import type { ExerciseGroup } from "@/lib/exercise-groups"
@@ -8,11 +9,32 @@ import type { Exercise } from "@/lib/storage"
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
+function dateHeading(
+  sourceDate: string,
+  targetDate: string,
+  t: ReturnType<typeof useI18n>["t"],
+  locale: ReturnType<typeof useI18n>["locale"]
+): string {
+  const intlLocale = locale === "es" ? "es-ES" : "en-US"
+  const source = new Date(sourceDate + "T00:00:00")
+  const daysAgo = Math.round(
+    (new Date(targetDate + "T00:00:00").getTime() - source.getTime()) / MS_PER_DAY
+  )
+  return daysAgo === 7
+    ? t("training.mirrorLastWeek").replace("{day}", source.toLocaleDateString(intlLocale, { weekday: "long" }))
+    : t("training.mirrorOlder").replace(
+        "{date}",
+        source.toLocaleDateString(intlLocale, { weekday: "short", month: "short", day: "numeric" })
+      )
+}
+
+export type MirrorSource = { type: "routine"; day: string } | { type: "date"; date: string }
+
 interface TrainingMirrorCardProps {
   /** Grupos fantasma ya filtrados por el padre (sin los que ya se registraron hoy). */
   groups: ExerciseGroup[]
-  /** Día del que salió la rutina (YYYY-MM-DD). */
-  sourceDate: string
+  /** Origen de los fantasmas: un día tipo de la rutina o una fecha anterior (YYYY-MM-DD). */
+  source: MirrorSource
   /** Día que se está viendo (YYYY-MM-DD). */
   targetDate: string
   disabled?: boolean
@@ -25,12 +47,12 @@ interface TrainingMirrorCardProps {
 }
 
 /**
- * Rutina del mismo día de la semana anterior, mostrada como placeholder desteñido:
+ * Rutina sugerida (día tipo elegido o mismo día de la semana anterior), mostrada como placeholder desteñido:
  * el check la registra tal cual y tocar la fila abre el formulario precargado.
  */
 export function TrainingMirrorCard({
   groups,
-  sourceDate,
+  source,
   targetDate,
   disabled = false,
   pendingKeys,
@@ -42,18 +64,9 @@ export function TrainingMirrorCard({
   const { t, locale } = useI18n()
   if (groups.length === 0) return null
 
-  const intlLocale = locale === "es" ? "es-ES" : "en-US"
-  const source = new Date(sourceDate + "T00:00:00")
-  const daysAgo = Math.round(
-    (new Date(targetDate + "T00:00:00").getTime() - source.getTime()) / MS_PER_DAY
-  )
-  const heading =
-    daysAgo === 7
-      ? t("training.mirrorLastWeek").replace("{day}", source.toLocaleDateString(intlLocale, { weekday: "long" }))
-      : t("training.mirrorOlder").replace(
-          "{date}",
-          source.toLocaleDateString(intlLocale, { weekday: "short", month: "short", day: "numeric" })
-        )
+  // Con rutina, el día elegido ya se ve en el dropdown.
+  const heading = source.type === "routine" ? null : dateHeading(source.date, targetDate, t, locale)
+
 
   const renderCheck = (group: ExerciseGroup) => {
     const pending = pendingKeys.has(group.key)
@@ -76,12 +89,9 @@ export function TrainingMirrorCard({
 
   return (
     <div className="animate-slide-up">
-      <div className="mb-2.5 px-1">
-        <p className="text-[13px] font-medium text-muted-foreground">{heading}</p>
-        <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground/70">{t("training.mirrorHint")}</p>
-      </div>
+      {heading && <p className="mb-2.5 px-1 text-[13px] font-medium text-muted-foreground">{heading}</p>}
 
-      <div className="overflow-hidden rounded-[32px] bg-card card-shadow">
+      <div className="overflow-hidden rounded-[32px] glass-panel">
         {groups.map((group, gIdx) => {
           const isSingle = group.variants.length === 1
           const prevGroup = gIdx > 0 ? groups[gIdx - 1] : null
@@ -172,17 +182,19 @@ export function TrainingMirrorCard({
         {groups.length > 1 && (
           <>
             <div className="h-px bg-border" />
-            <button
-              type="button"
-              disabled={disabled || addAllPending}
-              onClick={onAcceptAll}
-              className={`flex w-full items-center justify-center gap-2 px-5 py-3.5 text-[15px] font-semibold text-foreground transition-colors active:bg-foreground/5 disabled:pointer-events-none ${
-                addAllPending ? "opacity-50" : ""
-              } ${disabled ? "opacity-40" : ""}`}
-            >
-              <Check className="h-4 w-4" strokeWidth={2.6} />
-              {t("training.mirrorAddAll")}
-            </button>
+            <div className="p-3">
+              <GlassButton
+                material="tinted"
+                size="lg"
+                icon={<Check strokeWidth={2.6} />}
+                iconPosition="start"
+                disabled={disabled || addAllPending}
+                onClick={onAcceptAll}
+                className="w-full bg-primary text-primary-foreground"
+              >
+                {t("training.mirrorAddAll")}
+              </GlassButton>
+            </div>
           </>
         )}
       </div>
