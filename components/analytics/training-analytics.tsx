@@ -82,6 +82,8 @@ export function TrainingAnalytics({
 }: TrainingAnalyticsProps) {
   const { t } = useI18n()
   const loading = loadedSessions === null
+  // Con datos ya en memoria no hay entrada que animar.
+  const [startedLoading] = useState(loading)
   const sessions = loadedSessions ?? NO_SESSIONS
   const [range, setRange] = useState<Range>("3M")
   const [selectedExercise, setSelectedExercise] = useState<string>("")
@@ -287,7 +289,7 @@ export function TrainingAnalytics({
                 {loading ? (
                   <SkeletonBlock className="h-10 w-20 !rounded-xl" />
                 ) : (
-                  <p className="animate-soft-in text-[40px] font-bold leading-none tracking-[-0.04em] tabular-nums">
+                  <p className={`text-[40px] font-bold leading-none tracking-[-0.04em] tabular-nums ${startedLoading ? "animate-soft-in" : ""}`}>
                     {value}
                     {unit && <span className="ml-1 text-base font-semibold tracking-normal opacity-70">{unit}</span>}
                   </p>

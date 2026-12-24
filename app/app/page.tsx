@@ -201,9 +201,9 @@ export default function AppDashboardPage() {
             <div className="h-px flex-1 bg-foreground/15" />
           </div>
         )}
+        {/* Sin animar la opacidad: mientras dura, el desenfoque de las tarjetas pierde el fondo y cambia de color. */}
         <div
-          key={activeTab}
-          className={`flex min-h-0 flex-1 flex-col overflow-visible animate-soft-in ${
+          className={`flex min-h-0 flex-1 flex-col overflow-visible ${
             contentFrozen
               ? "pointer-events-none select-none grayscale blur-[2px] opacity-80"
               : "pointer-events-auto"

@@ -259,7 +259,16 @@ label[for] {
     0 14px 36px rgb(0 0 0 / 0.35);
 }
 
-/* Entrada de una pestaña o de datos recién llegados: solo opacidad, nada cambia de lugar ni de tamaño. */
+/* Los primeros cuadros, antes de que la librería dibuje su vidrio: mismo color que va a tener, para que no parpadee. */
+:is([role="combobox"], [role="radiogroup"])[data-glass-host]:not([data-glass-ready]) {
+  background-color: rgb(236 246 255 / 0.6);
+}
+.dark :is([role="combobox"], [role="radiogroup"])[data-glass-host]:not([data-glass-ready]) {
+  background-color: rgb(110 125 190 / 0.2);
+}
+
+/* Entrada de datos recién llegados: solo opacidad, nada cambia de lugar ni de tamaño.
+   No usar en un contenedor de .stage-glass: con opacidad, el desenfoque pierde el fondo y cambia de color. */
 @keyframes soft-in {
   from { opacity: 0; }
 }
