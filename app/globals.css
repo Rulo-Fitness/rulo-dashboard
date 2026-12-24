@@ -151,7 +151,8 @@ label[for] {
 }
 
 @theme inline {
-  --font-sans: var(--font-outfit), 'Outfit', system-ui, sans-serif;
+  /* San Francisco en iPhone y Mac; Geist en el resto. */
+  --font-sans: -apple-system, BlinkMacSystemFont, var(--font-app), system-ui, sans-serif;
   --font-mono: 'Geist Mono', 'Geist Mono Fallback', monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);

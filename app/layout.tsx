@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from 'next'
-import { Outfit } from 'next/font/google'
+import { Geist } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { Providers } from '@/components/providers'
 import './globals.css'
 
-const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit', weight: ['300', '400', '500', '600', '700', '800'] })
+// Solo para Android y Windows: en Apple se usa San Francisco, la del sistema (ver --font-sans). Sin preload para no bajarla de más.
+const appFont = Geist({ subsets: ['latin'], variable: '--font-app', preload: false })
 
 export const metadata: Metadata = {
   title: 'Dashboard | Rulo Fitness',
@@ -32,7 +33,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${outfit.className} antialiased bg-background`}>
+      <body className={`${appFont.variable} font-sans antialiased bg-background`}>
         <Providers>
           {children}
         </Providers>
