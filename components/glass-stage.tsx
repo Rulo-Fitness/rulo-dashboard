@@ -3,9 +3,6 @@ import type { CSSProperties, ReactNode } from "react"
 /** Van con el fondo de la app. Sin verde ni amarillo: detrás del vidrio oscuro se ensucian y tapan el texto. */
 const COLORS = ["#0a84ff", "#ff6b3d", "#5e5ce6", "#ff375f", "#32ade6", "#bf5af2"]
 
-/** Esmerilado de las tarjetas que van sobre el GlassStage (0 a 1): suficiente para leer texto chico. */
-export const STAGE_FROST = 0.8
-
 /** Difumina las filas en los dos costados. */
 const FADE: CSSProperties = {
   maskImage: "linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)",

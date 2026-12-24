@@ -218,19 +218,52 @@ label[for] {
 }
 
 
-/* Fondo de pantalla: da color para que el vidrio tenga algo que doblar. */
+/* Fondo de pantalla: da color para que el vidrio tenga algo que doblar.
+   Arriba y abajo termina liso, del color del body: es el que Safari pone detrás de sus barras, y así no se ve el corte. */
 .wallpaper {
   background-color: var(--background);
   background-image:
+    linear-gradient(to bottom, var(--background), transparent 110px),
+    linear-gradient(to top, var(--background), transparent 110px),
     radial-gradient(120% 60% at 0% 0%, rgb(10 108 255 / 0.30), transparent 70%),
     radial-gradient(90% 50% at 100% 35%, rgb(140 90 255 / 0.22), transparent 70%),
     radial-gradient(110% 55% at 10% 100%, rgb(0 180 220 / 0.24), transparent 70%);
 }
 .dark .wallpaper {
   background-image:
+    linear-gradient(to bottom, var(--background), transparent 110px),
+    linear-gradient(to top, var(--background), transparent 110px),
     radial-gradient(120% 60% at 0% 0%, rgb(10 108 255 / 0.38), transparent 70%),
     radial-gradient(90% 50% at 100% 35%, rgb(110 60 240 / 0.28), transparent 70%),
     radial-gradient(110% 55% at 10% 100%, rgb(0 140 200 / 0.26), transparent 70%);
+}
+
+/* Tarjeta de vidrio sobre las pastillas en movimiento (StageCard). */
+.stage-glass {
+  position: relative;
+  color: var(--foreground);
+  background-color: rgb(255 255 255 / 0.5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.55),
+    inset 0 1.5px 1px rgb(255 255 255 / 0.8),
+    0 14px 36px rgb(20 40 90 / 0.14);
+}
+.dark .stage-glass {
+  background-color: rgb(16 20 38 / 0.46);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    inset 0 1.5px 1px rgb(255 255 255 / 0.28),
+    0 14px 36px rgb(0 0 0 / 0.35);
+}
+
+/* Entrada de una pestaña o de datos recién llegados: solo opacidad, nada cambia de lugar ni de tamaño. */
+@keyframes soft-in {
+  from { opacity: 0; }
+}
+.animate-soft-in {
+  animation: soft-in 0.28s ease-out;
 }
 
 /* Superficie única de tarjetas y listas: translúcida, con el mismo borde de luz que las GlassCard.
@@ -692,6 +725,7 @@ input[type="time"]::-webkit-date-and-time-value {
 /* Respect reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
   .animate-slide-up,
+  .animate-soft-in,
   .animate-ring-fill,
   .animate-mini-ring-fill,
   .animate-float,

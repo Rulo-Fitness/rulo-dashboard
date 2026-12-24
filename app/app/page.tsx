@@ -175,26 +175,10 @@ export default function AppDashboardPage() {
     setActiveTab(tab)
     setRefreshKey((k) => k + 1)
     setNavHiddenByScroll(false)
-    window.scrollTo({ top: 0, behavior: "smooth" })
+    window.scrollTo(0, 0)
   }, [])
 
-  if (!mounted) {
-    return (
-      <main className="mx-auto min-h-[100lvh] max-w-lg pb-14 pt-3">
-        <div className="flex flex-col gap-6 px-4 pb-6 animate-pulse">
-          <div className="flex flex-col gap-1">
-            <div className="h-8 w-48 rounded-md bg-secondary" />
-            <div className="h-4 w-32 rounded-md bg-secondary" />
-          </div>
-          <div className="h-40 rounded-xl bg-secondary" />
-          <div className="grid grid-cols-2 gap-3">
-            <div className="h-28 rounded-xl bg-secondary" />
-            <div className="h-28 rounded-xl bg-secondary" />
-          </div>
-        </div>
-      </main>
-    )
-  }
+  if (!mounted) return <div aria-hidden className="wallpaper min-h-[100lvh]" />
 
   // Sub vencida: congelar (blur + candado) todas las tabs menos Ajustes.
   const contentFrozen = !subActive && activeTab !== "settings"
@@ -218,7 +202,8 @@ export default function AppDashboardPage() {
           </div>
         )}
         <div
-          className={`flex min-h-0 flex-1 flex-col overflow-visible ${
+          key={activeTab}
+          className={`flex min-h-0 flex-1 flex-col overflow-visible animate-soft-in ${
             contentFrozen
               ? "pointer-events-none select-none grayscale blur-[2px] opacity-80"
               : "pointer-events-auto"

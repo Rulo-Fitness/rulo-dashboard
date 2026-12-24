@@ -5,8 +5,8 @@ import Link from "next/link"
 import { motion } from "motion/react"
 import { useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
-import { GlassStage, STAGE_FROST } from "@/components/glass-stage"
-import { GlassCard } from "@/components/liquid-glass/glass-card"
+import { GlassStage } from "@/components/glass-stage"
+import { StageCard } from "@/components/stage-card"
 import { useI18n } from "@/lib/i18n"
 import { useAuth } from "@/lib/auth-context"
 import { useSubscription } from "@/lib/hooks/use-subscription"
@@ -394,9 +394,7 @@ export function ProfileView({
       </div>
 
       <GlassStage className="-mx-6 px-6">
-        <GlassCard
-          live
-          tintAmount={STAGE_FROST}
+        <StageCard
           role="button"
           tabIndex={0}
           onClick={onOpenSubscription}
@@ -423,7 +421,7 @@ export function ProfileView({
           )}
         </div>
         <ChevronRight className="h-4 w-4 shrink-0 opacity-50" />
-        </GlassCard>
+        </StageCard>
       </GlassStage>
 
       {showChatWithRulo && (

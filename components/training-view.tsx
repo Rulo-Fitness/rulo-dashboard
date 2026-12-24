@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState, useRef } from "react"
+import { useEffect, useLayoutEffect, useMemo, useState, useRef } from "react"
 import {
   getExercisesForDate,
   getTrainingSessions,
@@ -22,6 +22,17 @@ import {
   deleteWorkoutLog,
   type RoutineDay,
 } from "@/lib/api"
+import {
+  cacheDay,
+  cacheRoutine,
+  cacheSessions,
+  getCachedDay,
+  getCachedRoutine,
+  getCachedSessions,
+  hadRoutine,
+  keepOrder,
+} from "@/lib/training-cache"
+import { ExerciseListSkeleton, SkeletonBlock } from "@/components/skeleton-block"
 import { useI18n } from "@/lib/i18n"
 import { useSubscription } from "@/lib/hooks/use-subscription"
 import { Plus, ArrowLeft, Check, X } from "lucide-react"
@@ -86,7 +97,6 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   const { isActive: subActive } = useSubscription()
   const [selectedDate, setSelectedDate] = useState(getTodayString())
   const [exercises, setExercises] = useState<Exercise[]>([])
-  const [apiLoading, setApiLoading] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null)
   const [renamingGroup, setRenamingGroup] = useState<ExerciseGroup | null>(null)
@@ -96,11 +106,11 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   const [detailGroupKey, setDetailGroupKey] = useState<string | null>(null)
   const [addFormKey, setAddFormKey] = useState(0)
   // Rutina por día tipo del usuario. null = todavía cargando; [] = no tiene rutina.
-  const [routine, setRoutine] = useState<RoutineDay[] | null>(null)
+  const [routine, setRoutine] = useState<RoutineDay[] | null>(() => getCachedRoutine(user?.id))
   // Ejercicios sugeridos como placeholder: el día tipo elegido o, sin rutina, el mismo día de la semana anterior.
   const [mirror, setMirror] = useState<Mirror | null>(null)
   // Todos los entrenos, de más reciente a más viejo: marcan la semana y alimentan las sugerencias del formulario.
-  const [history, setHistory] = useState<TrainingSession[]>([])
+  const [history, setHistory] = useState<TrainingSession[]>(() => getCachedSessions(user?.id) ?? [])
   const [mirrorPendingKeys, setMirrorPendingKeys] = useState<Set<string>>(new Set())
   const [mirrorAddAllPending, setMirrorAddAllPending] = useState(false)
   const [mirrorDraft, setMirrorDraft] = useState<Exercise | null>(null)
@@ -168,7 +178,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   }, [showForm, detailGroupKey, onAddPanelChange])
 
   useEffect(() => {
-    setRoutine(user?.id ? null : [])
+    setRoutine(user?.id ? getCachedRoutine(user.id) : [])
   }, [user?.id])
 
   useEffect(() => {
@@ -181,7 +191,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     }
     let cancelled = false
     void fetchWorkoutLogsByRange(user.id, HISTORY_START, getTodayString()).then((sessions) => {
-      if (!cancelled) setHistory(sessions)
+      if (!cancelled) setHistory(cacheSessions(user.id, sessions))
     })
     return () => {
       cancelled = true
@@ -193,20 +203,23 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     if (!user?.id) return
     let cancelled = false
     void fetchRoutine(user.id, selectedDate).then((days) => {
-      if (!cancelled) setRoutine(days)
+      if (!cancelled) setRoutine(cacheRoutine(user.id, days))
     })
     return () => {
       cancelled = true
     }
   }, [user?.id, selectedDate])
 
-  useEffect(() => {
+  // Antes de pintar: si el día ya está en memoria se muestra directo, sin pasar por la carga.
+  useLayoutEffect(() => {
     // Al cambiar de día se descarta el espejo anterior y se vuelve a habilitar la búsqueda.
     setMirror(null)
     setMirrorPendingKeys(new Set())
     setMirrorAddAllPending(false)
     setConsumedMirrorIds(new Set())
-    setLoadedDate(null)
+    const cached = getCachedDay(user?.id, selectedDate)
+    setExercises(cached ?? [])
+    setLoadedDate(cached ? selectedDate : null)
     mirrorLookupRef.current = null
 
     if (!user?.id) {
@@ -215,26 +228,28 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
       return
     }
     let cancelled = false
-    setApiLoading(true)
     fetchWorkoutLogsForDate(user.id, selectedDate)
       .then((list) => {
         if (!cancelled) {
-          setExercises(list)
+          setExercises((prev) => keepOrder(prev, list))
           setLoadedDate(selectedDate)
-          setApiLoading(false)
         }
       })
       .catch(() => {
         if (!cancelled) {
           setExercises(getExercisesForDate(selectedDate))
           setLoadedDate(selectedDate)
-          setApiLoading(false)
         }
       })
     return () => {
       cancelled = true
     }
   }, [user?.id, selectedDate])
+
+  // Lo agregado, editado o borrado en el día queda reflejado en el historial en memoria.
+  useEffect(() => {
+    if (user?.id && loadedDate === selectedDate) cacheDay(user.id, selectedDate, exercises)
+  }, [user?.id, loadedDate, selectedDate, exercises])
 
   // Cada vez que el día queda vacío (al abrirlo o tras borrar todo) se ofrece la rutina espejo completa.
   // Con rutina cargada no hay búsqueda automática: el usuario elige el día tipo.
@@ -273,6 +288,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     }
   }, [loadedDate, selectedDate, exercises.length, user?.id, routine])
 
+  const dayLoading = loadedDate !== selectedDate
   const selectedRoutineDay = mirror?.source.type === "routine" ? mirror.source.day : null
 
   const selectRoutineDay = (day: string | null) => {
@@ -284,14 +300,12 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
 
   const refresh = (): Promise<void> => {
     if (user?.id) {
-      setApiLoading(true)
       return fetchWorkoutLogsForDate(user.id, selectedDate)
         .then((list) => {
-          setExercises(list)
+          setExercises((prev) => keepOrder(prev, list))
           onUpdate()
         })
         .catch(() => setExercises(getExercisesForDate(selectedDate)))
-        .finally(() => setApiLoading(false))
     }
     setExercises(getExercisesForDate(selectedDate))
     onUpdate()
@@ -538,10 +552,11 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
 
       {/* Full-screen form — slides from right */}
       <div
-        className="fixed inset-0 z-50 wallpaper transition-transform duration-300 ease-out"
+        className="fixed inset-0 z-50 wallpaper transition-[transform,visibility] duration-300 ease-out"
         style={{
           transform: showForm ? "translateX(0)" : "translateX(100%)",
-          pointerEvents: showForm ? "auto" : "none",
+          // Oculto de verdad al cerrarse: ver la nota sobre Safari en BottomNav.
+          visibility: showForm ? "visible" : "hidden",
         }}
       >
         <div className="mx-auto flex h-full max-w-lg flex-col">
@@ -584,10 +599,11 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
 
       {/* Detalle del grupo — pantalla para gestionar cada serie */}
       <div
-        className="fixed inset-0 z-40 wallpaper transition-transform duration-300 ease-out"
+        className="fixed inset-0 z-40 wallpaper transition-[transform,visibility] duration-300 ease-out"
         style={{
           transform: detailGroup ? "translateX(0)" : "translateX(100%)",
-          pointerEvents: detailGroup ? "auto" : "none",
+          // Oculto de verdad al cerrarse: ver la nota sobre Safari en BottomNav.
+          visibility: detailGroup ? "visible" : "hidden",
         }}
       >
         <div className="mx-auto flex h-full max-w-lg flex-col">
@@ -659,8 +675,10 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
       </GlassStage>
 
       {/* Selector de día tipo de la rutina */}
+      {routine === null && hadRoutine(user?.id) && <SkeletonBlock className="h-12" />}
       {routine && routine.length > 0 && (
         <GlassSelect
+          tempo="quick"
           label={<span className="sr-only">{t("training.routinePick")}</span>}
           placeholder={t("training.routinePick")}
           value={selectedRoutineDay}
@@ -673,13 +691,9 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
 
       {/* Área de contenido: carga, vacío o lista */}
       <div className="flex min-h-0 flex-1 flex-col">
-        {user?.id && apiLoading && (
-          <div className="flex flex-col items-center justify-center rounded-[32px] glass-panel py-12">
-            <p className="text-sm text-muted-foreground">Cargando entrenos…</p>
-          </div>
-        )}
+        {dayLoading && <ExerciseListSkeleton />}
 
-        {!apiLoading && exercises.length === 0 && mirrorGroups.length === 0 && !showForm && (
+        {!dayLoading && exercises.length === 0 && mirrorGroups.length === 0 && !showForm && (
           <div className=" rounded-[32px] px-8 py-9 glass-panel text-center">
             <BicepStatic className="h-12 w-12 mx-auto mb-5 text-muted-foreground/25" />
             <p className="text-[17px] font-semibold tracking-tight text-foreground">{emptyTitle}</p>
@@ -689,7 +703,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
           </div>
         )}
 
-        {!apiLoading && exercises.length > 0 && (
+        {!dayLoading && exercises.length > 0 && (
         <div className=" rounded-[32px] overflow-hidden glass-panel">
           {groups.map((group, gIdx) => {
             const isSingle = group.variants.length === 1
@@ -809,7 +823,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
         )}
 
         {/* Rutina sugerida — placeholder, aún sin guardar */}
-        {!apiLoading && mirror && mirrorGroups.length > 0 && !showForm && (
+        {!dayLoading && mirror && mirrorGroups.length > 0 && !showForm && (
           <div className={exercises.length > 0 ? "mt-4" : ""}>
             <TrainingMirrorCard
               groups={mirrorGroups}

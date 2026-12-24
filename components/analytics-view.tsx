@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth-context"
 import { fetchWorkoutLogsByRange, fetchMealsByRange } from "@/lib/api"
 import { TrainingAnalytics } from "@/components/analytics/training-analytics"
 import { MealsAnalytics } from "@/components/analytics/meals-analytics"
+import { cacheSessions, getCachedSessions } from "@/lib/training-cache"
 import { MEALS_ENABLED } from "@/lib/constants"
 
 function isBestiaPlan(plan: string | null | undefined): boolean {
@@ -28,44 +29,31 @@ export function AnalyticsView({ refreshKey, onOpenRecap, onUpgrade }: AnalyticsV
   const { t } = useI18n()
   const { user } = useAuth()
   const hasBestia = isBestiaPlan(user?.current_plan)
-  const [mounted, setMounted] = useState(false)
   const [activeSubTab, setActiveSubTab] = useState<"training" | "meals">("training")
-  const [sessions, setSessions] = useState<TrainingSession[]>([])
+  const [sessions, setSessions] = useState<TrainingSession[] | null>(() => getCachedSessions(user?.id))
   const [meals, setMeals] = useState<Meal[]>([])
-  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [profile, setProfile] = useState<UserProfile | null>(() => getProfile())
 
   useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  useEffect(() => {
-    if (!mounted) return
+    let cancelled = false
     setProfile(getProfile())
     if (user) {
       const today = new Date().toISOString().slice(0, 10)
-      fetchWorkoutLogsByRange(user.id, "2020-01-01", today).then(setSessions)
+      fetchWorkoutLogsByRange(user.id, "2020-01-01", today).then((list) => {
+        if (!cancelled) setSessions(cacheSessions(user.id, list))
+      })
       if (MEALS_ENABLED && hasBestia) {
-        fetchMealsByRange(user.id, "2020-01-01", today).then(setMeals)
+        fetchMealsByRange(user.id, "2020-01-01", today).then((list) => {
+          if (!cancelled) setMeals(list)
+        })
       }
     }
-  }, [hasBestia, mounted, refreshKey, user])
+    return () => {
+      cancelled = true
+    }
+  }, [hasBestia, refreshKey, user])
 
-  if (!mounted || !profile) {
-    return (
-      <div className="flex flex-col gap-6 px-6 pb-6 animate-pulse">
-        <div className="flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-lg bg-secondary" />
-          <div className="h-5 w-16 rounded-md bg-secondary" />
-        </div>
-        <div className="h-10 w-48 mx-auto rounded-full bg-secondary" />
-        <div className="h-64 rounded-[32px] glass-panel" />
-        <div className="grid grid-cols-2 gap-3">
-          <div className="h-24 rounded-[28px] glass-panel" />
-          <div className="h-24 rounded-[28px] glass-panel" />
-        </div>
-      </div>
-    )
-  }
+  if (!profile) return null
 
   return (
     <div className="relative flex min-h-[calc(100lvh-170px)] flex-col gap-0 pb-6">

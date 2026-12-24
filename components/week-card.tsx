@@ -1,8 +1,7 @@
 "use client"
 
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { STAGE_FROST } from "@/components/glass-stage"
-import { GlassCard } from "@/components/liquid-glass/glass-card"
+import { StageCard } from "@/components/stage-card"
 import { getTodayString, toLocalDateString } from "@/lib/storage"
 import { useI18n } from "@/lib/i18n"
 
@@ -44,7 +43,7 @@ export function WeekCard({ selectedDate, dateLabel, trainedDates, onSelect }: We
     "flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-current/10 active:scale-95 disabled:pointer-events-none disabled:opacity-30"
 
   return (
-    <GlassCard live tintAmount={STAGE_FROST} className="p-3">
+    <StageCard className="p-3">
       <div className="flex items-center justify-between">
         <button
           type="button"
@@ -106,6 +105,6 @@ export function WeekCard({ selectedDate, dateLabel, trainedDates, onSelect }: We
           )
         })}
       </div>
-    </GlassCard>
+    </StageCard>
   )
 }

@@ -198,10 +198,10 @@ export function MealsView({ onUpdate, onMealPanelChange }: MealsViewProps) {
 
       {/* Full-screen form — slides from right */}
       <div
-        className="fixed inset-0 z-50 wallpaper transition-transform duration-300 ease-out"
+        className="fixed inset-0 z-50 wallpaper transition-[transform,visibility] duration-300 ease-out"
         style={{
           transform: showForm ? "translateX(0)" : "translateX(100%)",
-          pointerEvents: showForm ? "auto" : "none",
+          visibility: showForm ? "visible" : "hidden",
         }}
       >
         <div className="mx-auto flex h-full max-w-lg flex-col">

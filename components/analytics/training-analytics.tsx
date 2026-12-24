@@ -3,8 +3,9 @@
 import { useMemo, useState } from "react"
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts"
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
-import { GlassStage, STAGE_FROST } from "@/components/glass-stage"
-import { GlassCard } from "@/components/liquid-glass/glass-card"
+import { GlassStage } from "@/components/glass-stage"
+import { StageCard } from "@/components/stage-card"
+import { SkeletonBlock } from "@/components/skeleton-block"
 import { GlassSelect } from "@/components/liquid-glass/glass-select"
 import { GlassTabs } from "@/components/liquid-glass/glass-tabs"
 import { useI18n } from "@/lib/i18n"
@@ -12,7 +13,8 @@ import type { TrainingSession } from "@/lib/storage"
 import { TrendingUp, BarChart3, Flame, Calendar, Trophy, Lock } from "lucide-react"
 
 interface TrainingAnalyticsProps {
-  sessions: TrainingSession[]
+  /** null = cargando: se muestran huecos del mismo tamaño que el contenido. */
+  sessions: TrainingSession[] | null
   onOpenRecap: () => void
   recapAvailable?: boolean
 }
@@ -71,12 +73,16 @@ function getMondayOfWeek(date: Date): Date {
   return d
 }
 
+const NO_SESSIONS: TrainingSession[] = []
+
 export function TrainingAnalytics({
-  sessions,
+  sessions: loadedSessions,
   onOpenRecap,
   recapAvailable = false,
 }: TrainingAnalyticsProps) {
   const { t } = useI18n()
+  const loading = loadedSessions === null
+  const sessions = loadedSessions ?? NO_SESSIONS
   const [range, setRange] = useState<Range>("3M")
   const [selectedExercise, setSelectedExercise] = useState<string>("")
 
@@ -275,27 +281,39 @@ export function TrainingAnalytics({
             { icon: TrendingUp, value: pr, unit: "kg", label: t("analytics.personalRecord") },
             { icon: BarChart3, value: sessionCount, unit: "", label: t("analytics.sessions") },
           ].map(({ icon: Icon, value, unit, label }) => (
-            <GlassCard key={label} live tintAmount={STAGE_FROST} className="flex h-40 flex-col justify-between p-4">
+            <StageCard key={label} className="flex h-40 flex-col justify-between p-4">
               <Icon className="h-5 w-5" strokeWidth={2.4} />
               <div>
-                <p className="text-[40px] font-bold leading-none tracking-[-0.04em] tabular-nums">
-                  {value}
-                  {unit && <span className="ml-1 text-base font-semibold tracking-normal opacity-70">{unit}</span>}
-                </p>
+                {loading ? (
+                  <SkeletonBlock className="h-10 w-20 !rounded-xl" />
+                ) : (
+                  <p className="animate-soft-in text-[40px] font-bold leading-none tracking-[-0.04em] tabular-nums">
+                    {value}
+                    {unit && <span className="ml-1 text-base font-semibold tracking-normal opacity-70">{unit}</span>}
+                  </p>
+                )}
                 <p className="mt-1.5 text-[13px] font-semibold">{label}</p>
-                <p className="truncate text-[12px] opacity-90">{activeExerciseName}</p>
+                <p className="h-[18px] truncate text-[12px] leading-[18px] opacity-90">{activeExerciseName}</p>
               </div>
-            </GlassCard>
+            </StageCard>
           ))}
         </div>
       </GlassStage>
 
       {/* Chart card with controls */}
-      <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.07s" }}>
+      <section className="px-6 pt-4">
         <div className=" rounded-[32px] px-5 pb-5 pt-6 glass-panel">
+          {loading && (
+            <div role="status" aria-busy="true">
+              <SkeletonBlock className="h-12" />
+              <SkeletonBlock className="mt-3 h-12" />
+              <SkeletonBlock className="mt-5 h-[240px] !rounded-2xl opacity-50" />
+            </div>
+          )}
           {hasData && (
             <div className="mb-5 flex flex-col gap-3">
               <GlassSelect
+                tempo="quick"
                 label={<span className="sr-only">{t("training.exerciseName")}</span>}
                 search={t("training.searchExercise")}
                 empty={t("analytics.noData")}
@@ -315,13 +333,13 @@ export function TrainingAnalytics({
             </div>
           )}
 
-          {!hasData ? (
-            <div className="py-10 text-center">
+          {loading ? null : !hasData ? (
+            <div className="flex h-[240px] flex-col items-center justify-center text-center">
               <BarChart3 size={36} className="mx-auto mb-3 text-muted-foreground/30" />
               <p className="text-muted-foreground text-sm">{t("analytics.startTraining")}</p>
             </div>
           ) : chartData.length === 0 ? (
-            <div className="py-10 text-center">
+            <div className="flex h-[240px] flex-col items-center justify-center text-center">
               <BarChart3 size={36} className="mx-auto mb-3 text-muted-foreground/30" />
               <p className="text-muted-foreground text-sm">{t("analytics.noData")}</p>
             </div>
@@ -367,6 +385,7 @@ export function TrainingAnalytics({
                   stroke="var(--primary)"
                   strokeWidth={2.5}
                   fill="url(#weightGradient)"
+                  isAnimationActive={false}
                   dot={{ r: 4, fill: "var(--primary)" }}
                   activeDot={{ r: 6 }}
                 />
@@ -377,7 +396,7 @@ export function TrainingAnalytics({
       </section>
 
       {/* Top exercises */}
-      <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.15s" }}>
+      <section className="px-6 pt-4">
         <div className=" rounded-[32px] p-6 glass-panel">
           <div className="flex items-center gap-2 mb-4">
             <Trophy size={16} className="text-amber-500" />
@@ -385,7 +404,14 @@ export function TrainingAnalytics({
               {t("analytics.topExercises")}
             </p>
           </div>
-          {topExercises.length > 0 ? (
+          {loading ? (
+            Array.from({ length: 5 }, (_, i) => (
+              <div key={i} className={`flex h-[41px] items-center justify-between ${i < 4 ? "border-b border-border/30" : ""}`}>
+                <SkeletonBlock className="h-3.5 w-36" />
+                <SkeletonBlock className="h-3.5 w-16" />
+              </div>
+            ))
+          ) : topExercises.length > 0 ? (
             <div className="space-y-0">
               {topExercises.map((ex, i) => (
                 <div
@@ -409,7 +435,7 @@ export function TrainingAnalytics({
       </section>
 
       {/* Weekly frequency chart */}
-      <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.17s" }}>
+      <section className="px-6 pt-4">
         <div className=" rounded-[32px] p-6 glass-panel">
           <p className="text-muted-foreground text-xs font-bold uppercase tracking-widest mb-3">
             {t("analytics.weeklyFrequency")}
@@ -425,6 +451,7 @@ export function TrainingAnalytics({
               <YAxis domain={[0, 7]} hide />
               <Bar
                 dataKey="days"
+                isAnimationActive={false}
                 fill="var(--primary)"
                 radius={[6, 6, 0, 0]}
               />
@@ -433,7 +460,7 @@ export function TrainingAnalytics({
         </div>
       </section>
 
-      <section className="px-6 pt-4 animate-slide-up" style={{ animationDelay: "0.19s" }}>
+      <section className="px-6 pt-4">
         <button
           type="button"
           onClick={onOpenRecap}

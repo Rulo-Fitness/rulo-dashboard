@@ -88,7 +88,7 @@ export function TrainingMirrorCard({
   }
 
   return (
-    <div className="animate-slide-up">
+    <div className="animate-soft-in">
       {heading && <p className="mb-2.5 px-1 text-[13px] font-medium text-muted-foreground">{heading}</p>}
 
       <div className="overflow-hidden rounded-[32px] glass-panel">
