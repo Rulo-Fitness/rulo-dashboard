@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { Banana, BicepsFlexed, Settings, TrendingUp } from "lucide-react"
 import { GlassTabBar } from "@/components/liquid-glass/glass-tab-bar"
+import { MEALS_ENABLED } from "@/lib/constants"
 import { useI18n, type TranslationKey } from "@/lib/i18n"
 
 interface BottomNavProps {
@@ -17,6 +18,9 @@ const tabs = [
   { id: "meals", labelKey: "nav.meals", icon: <Banana /> },
   { id: "settings", labelKey: "nav.settings", icon: <Settings /> },
 ] as const satisfies readonly { id: string; labelKey: TranslationKey; icon: ReactNode }[]
+
+// Comidas aparece recién cuando la función esté habilitada.
+const visibleTabs = tabs.filter(({ id }) => id !== "meals" || MEALS_ENABLED)
 
 type TabId = (typeof tabs)[number]["id"]
 
@@ -41,9 +45,10 @@ export function BottomNav({ activeTab, onTabChange, hidden = false }: BottomNavP
         onValueChange={(tab) => {
           if (tab !== activeTab) onTabChange(tab)
         }}
-        items={tabs.map(({ id, labelKey, icon }) => ({ value: id, label: t(labelKey), icon }))}
+        items={visibleTabs.map(({ id, labelKey, icon }) => ({ value: id, label: t(labelKey), icon }))}
         // Solo íconos: el nombre queda para lectores de pantalla. El tamaño 0 evita que la lente lo dibuje.
-        className="[--tab-bar-accent:var(--foreground)] [&_[role=tab]>span:last-child]:sr-only [&_[role=tab]>span:last-child]:text-[0px]"
+        style={{ width: visibleTabs.length * 104 }}
+        className="[&_[role=tablist]]:h-[70px] [&_[role=tab]>span:first-child]:size-8 [--tab-bar-accent:var(--foreground)] [&_[role=tab]>span:last-child]:sr-only [&_[role=tab]>span:last-child]:text-[0px]"
       />
     </nav>
   )
