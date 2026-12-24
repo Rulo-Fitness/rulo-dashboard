@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   icons: {
     icon: '/app-icon.png',
     // Favoritos y pantalla de inicio del iPhone: cuadrado y sin transparencia, iOS redondea las esquinas.
-    apple: '/apple-touch-icon.png',
+    apple: { url: '/rulo-touch-icon.png', sizes: '180x180' },
   },
 }
 

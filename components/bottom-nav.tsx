@@ -1,6 +1,6 @@
 "use client"
 
-import type { ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Banana, BicepsFlexed, Settings, TrendingUp } from "lucide-react"
 import { GlassTabBar } from "@/components/liquid-glass/glass-tab-bar"
 import { MEALS_ENABLED } from "@/lib/constants"
@@ -24,8 +24,30 @@ const visibleTabs = tabs.filter(({ id }) => id !== "meals" || MEALS_ENABLED)
 
 type TabId = (typeof tabs)[number]["id"]
 
+// Montar una pantalla ocupa el hilo principal, el mismo que mueve la lente: si pasan a la vez, la lente
+// se traba a mitad de camino. Por eso la barra responde en el momento y la pantalla cambia al llegar la lente.
+const LENS_TRAVEL_MS = 240
+
 export function BottomNav({ activeTab, onTabChange, hidden = false }: BottomNavProps) {
   const { t } = useI18n()
+  const [selectedTab, setSelectedTab] = useState(activeTab)
+  const pendingChange = useRef<number | undefined>(undefined)
+
+  // La pantalla también puede cambiar desde afuera de la barra.
+  useEffect(() => {
+    window.clearTimeout(pendingChange.current)
+    setSelectedTab(activeTab)
+  }, [activeTab])
+  useEffect(() => () => window.clearTimeout(pendingChange.current), [])
+
+  const selectTab = (tab: string) => {
+    if (tab === selectedTab) return
+    window.clearTimeout(pendingChange.current)
+    setSelectedTab(tab)
+    if (tab === activeTab) return
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    pendingChange.current = window.setTimeout(() => onTabChange(tab), still ? 0 : LENS_TRAVEL_MS)
+  }
 
   return (
     // Se esconde en su lugar, sin deslizarse fuera de la pantalla: si algo fijo toca el borde de abajo,
@@ -41,10 +63,8 @@ export function BottomNav({ activeTab, onTabChange, hidden = false }: BottomNavP
     >
       <GlassTabBar
         aria-label="Main navigation"
-        value={activeTab as TabId}
-        onValueChange={(tab) => {
-          if (tab !== activeTab) onTabChange(tab)
-        }}
+        value={selectedTab as TabId}
+        onValueChange={selectTab}
         items={visibleTabs.map(({ id, labelKey, icon }) => ({ value: id, label: t(labelKey), icon }))}
         // Solo íconos: el nombre queda para lectores de pantalla. El tamaño 0 evita que la lente lo dibuje.
         style={{ width: visibleTabs.length * 104 }}
