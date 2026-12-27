@@ -193,6 +193,22 @@ export async function updateWorkoutLog(
   }
 }
 
+/** Guarda el orden de los ejercicios de un día. ids: todas las filas del día, en el orden elegido. */
+export async function saveWorkoutLogsOrder(userId: string, ids: string[]): Promise<boolean> {
+  try {
+    const res = await fetch("/api/workout-logs-order", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: userId, ids }),
+    })
+    if (!res.ok) console.error("[Rulo API] saveWorkoutLogsOrder failed:", res.status, res.statusText)
+    return res.ok
+  } catch (err) {
+    console.error("[Rulo API] saveWorkoutLogsOrder error:", err)
+    return false
+  }
+}
+
 /** Elimina un workout log en la API. */
 export async function deleteWorkoutLog(id: string): Promise<boolean> {
   try {

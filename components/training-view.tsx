@@ -20,6 +20,7 @@ import {
   createWorkoutLog,
   updateWorkoutLog,
   deleteWorkoutLog,
+  saveWorkoutLogsOrder,
   type RoutineDay,
 } from "@/lib/api"
 import {
@@ -37,6 +38,7 @@ import { useI18n } from "@/lib/i18n"
 import { useSubscription } from "@/lib/hooks/use-subscription"
 import { Plus, ArrowLeft, Check, X } from "lucide-react"
 import { DeleteConfirmSheet, SwipeActionRow } from "@/components/swipe-action-row"
+import { ReorderableList } from "@/components/reorderable-list"
 import { GlassStage } from "@/components/glass-stage"
 import { WeekCard } from "@/components/week-card"
 import { GlassButton } from "@/components/liquid-glass/glass-button"
@@ -119,6 +121,8 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   // Día cuyo listado real ya está cargado — hasta entonces no se sabe si está vacío.
   const [loadedDate, setLoadedDate] = useState<string | null>(null)
   const mirrorLookupRef = useRef<string | null>(null)
+  // Los órdenes se guardan de a uno: si se reordena rápido, gana siempre el último.
+  const orderSaves = useRef<Promise<unknown>>(Promise.resolve())
 
   const groups = useMemo(() => groupExercises(exercises), [exercises])
   const exerciseCatalog = useMemo(
@@ -492,6 +496,23 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     return true
   }
 
+  /** Cambia el orden de la lista en el momento y lo guarda; si no se pudo guardar, vuelve al anterior. */
+  const handleReorder = (keys: string[]) => {
+    const place = new Map(keys.map((key, i) => [key, i]))
+    const reordered = [...groups]
+      .sort((a, b) => (place.get(a.key) ?? keys.length) - (place.get(b.key) ?? keys.length))
+      .flatMap((g) => g.variants)
+    setOpenSwipe(null)
+    setExercises(reordered)
+    if (!user?.id) return
+    const userId = user.id
+    const previous = exercises
+    orderSaves.current = orderSaves.current.then(async () => {
+      const ok = await saveWorkoutLogsOrder(userId, reordered.map((ex) => ex.id))
+      if (!ok) setExercises((current) => keepOrder(previous, current))
+    })
+  }
+
   const todayStr = getTodayString()
   const yesterdayStr = shiftDate(todayStr, -1)
   const isToday = selectedDate === todayStr
@@ -704,8 +725,14 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
         )}
 
         {!dayLoading && exercises.length > 0 && (
-        <div className=" rounded-[32px] overflow-hidden glass-panel">
-          {groups.map((group, gIdx) => {
+        <ReorderableList
+          items={groups}
+          getKey={(group) => group.key}
+          getLabel={(group) => `${t("actions.reorder")} ${group.displayName}`}
+          onReorder={handleReorder}
+          disabled={!subActive}
+          className="relative rounded-[32px] overflow-hidden glass-panel"
+          renderItem={(group, gIdx, handle) => {
             const isSingle = group.variants.length === 1
             // Barra completa cuando hay una subsección (este grupo o el anterior); si no, línea indentada.
             const prevGroup = gIdx > 0 ? groups[gIdx - 1] : null
@@ -718,7 +745,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
               const ex = group.variants[0]
               const target: SwipeTarget = { type: "single", id: ex.id }
               return (
-                <div key={group.key}>
+                <div>
                   {gIdx > 0 && <div className={separatorClass} />}
                   <SwipeActionRow
                     className={`${isFirst ? "rounded-t-[32px]" : ""} ${isLast ? "rounded-b-[32px]" : ""}`}
@@ -737,7 +764,8 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
                       setDeletingExerciseId(ex.id)
                     }}
                   >
-                    <div className="px-5 py-4 min-h-[68px] flex items-center gap-4">
+                    <div className="relative px-5 py-4 min-h-[68px] flex items-center gap-4">
+                      {handle}
                       <div className="w-10 h-10 bg-secondary rounded-md flex items-center justify-center text-foreground shrink-0">
                         <BicepStatic className="h-5 w-5" />
                       </div>
@@ -760,7 +788,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
 
             const headerTarget: SwipeTarget = { type: "header", key: group.key }
             return (
-              <div key={group.key}>
+              <div>
                 {gIdx > 0 && <div className={separatorClass} />}
                 {/* Pill principal — la única con slide: Editar, Eliminar, Ver */}
                 <SwipeActionRow
@@ -786,7 +814,8 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
                     setDetailGroupKey(group.key)
                   }}
                 >
-                  <div className="px-5 pt-4 pb-3 flex items-center gap-4">
+                  <div className="relative px-5 pt-4 pb-3 flex items-center gap-4">
+                    {handle}
                     <div className="w-10 h-10 bg-secondary rounded-md flex items-center justify-center text-foreground shrink-0">
                       <BicepStatic className="h-5 w-5" />
                     </div>
@@ -818,8 +847,8 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
                 </div>
               </div>
             )
-          })}
-        </div>
+          }}
+        />
         )}
 
         {/* Rutina sugerida — placeholder, aún sin guardar */}

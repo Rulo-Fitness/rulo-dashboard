@@ -353,6 +353,7 @@ const translations = {
   "register.next": { en: "Next", es: "Siguiente" },
   "register.back": { en: "Back", es: "Atrás" },
   "register.finish": { en: "Finish", es: "Finalizar" },
+  "actions.reorder": { en: "Reorder", es: "Reordenar" },
   "actions.saving": { en: "Saving", es: "Guardando" },
   "actions.saved": { en: "Saved", es: "Guardado" },
   "actions.saveFailed": { en: "Not saved, retry", es: "No se guardó, reintentá" },
