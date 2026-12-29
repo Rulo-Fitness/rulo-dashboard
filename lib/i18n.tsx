@@ -129,7 +129,6 @@ const translations = {
   "training.deleteTraining": { en: "Delete workout", es: "Eliminar entreno" },
   "training.deleteExerciseConfirm": { en: "Delete this exercise?", es: "¿Eliminar este ejercicio?" },
   "training.deleteGroupConfirm": { en: "Delete all sets of this exercise?", es: "¿Eliminar todas las series de este ejercicio?" },
-  "training.renameExercise": { en: "Rename exercise", es: "Renombrar ejercicio" },
   "training.trainingName": { en: "Day", es: "Día" },
   "training.dayMonday": { en: "Monday", es: "Lunes" },
   "training.dayTuesday": { en: "Tuesday", es: "Martes" },

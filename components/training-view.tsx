@@ -42,8 +42,9 @@ import { ReorderableList } from "@/components/reorderable-list"
 import { GlassStage } from "@/components/glass-stage"
 import { WeekCard } from "@/components/week-card"
 import { GlassButton } from "@/components/liquid-glass/glass-button"
-import { GlassSelect } from "@/components/liquid-glass/glass-select"
+import { RoutineDayPicker } from "@/components/routine-day-picker"
 import { BicepStatic } from "@/components/ui/bicep-static"
+import { routineDayFor } from "@/lib/routine-day"
 import { groupExercises, type ExerciseGroup } from "@/lib/exercise-groups"
 import {
   buildExerciseCatalog,
@@ -77,6 +78,9 @@ function findLocalMirror(dateStr: string): Mirror | null {
   return null
 }
 
+/** Una serie del formulario; sin id todavía no existe. */
+type SavedRow = SetValues & { id?: string }
+
 type SwipeTarget =
   | { type: "single"; id: string }
   | { type: "variant"; id: string }
@@ -101,7 +105,8 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   const [exercises, setExercises] = useState<Exercise[]>([])
   const [showForm, setShowForm] = useState(false)
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null)
-  const [renamingGroup, setRenamingGroup] = useState<ExerciseGroup | null>(null)
+  // Ejercicio con varias series que se edita entero.
+  const [editingGroup, setEditingGroup] = useState<ExerciseGroup | null>(null)
   const [deletingExerciseId, setDeletingExerciseId] = useState<string | null>(null)
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<ExerciseGroup | null>(null)
   const [openSwipe, setOpenSwipe] = useState<SwipeTarget | null>(null)
@@ -121,8 +126,16 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   // Día cuyo listado real ya está cargado — hasta entonces no se sabe si está vacío.
   const [loadedDate, setLoadedDate] = useState<string | null>(null)
   const mirrorLookupRef = useRef<string | null>(null)
+  /** Fecha para la que ya se eligió sola el día de la rutina: después manda la persona. */
+  const autoPickedRef = useRef<string | null>(null)
   // Los órdenes se guardan de a uno: si se reordena rápido, gana siempre el último.
-  const orderSaves = useRef<Promise<unknown>>(Promise.resolve())
+  const orderSaves = useRef<Promise<boolean>>(Promise.resolve(true))
+
+  // El día a la vista, para lo que termina después de una espera.
+  const dayRef = useRef({ date: selectedDate, exercises })
+  useLayoutEffect(() => {
+    dayRef.current = { date: selectedDate, exercises }
+  }, [selectedDate, exercises])
 
   const groups = useMemo(() => groupExercises(exercises), [exercises])
   const exerciseCatalog = useMemo(
@@ -157,13 +170,13 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   const openForm = (ex: Exercise | null = null) => {
     if (!ex) setAddFormKey((k) => k + 1)
     setEditingExercise(ex)
-    setRenamingGroup(null)
+    setEditingGroup(null)
     setMirrorDraft(null)
     setShowForm(true)
   }
 
-  const openRenameGroup = (group: ExerciseGroup) => {
-    setRenamingGroup(group)
+  const openEditGroup = (group: ExerciseGroup) => {
+    setEditingGroup(group)
     setEditingExercise(null)
     setMirrorDraft(null)
     setShowForm(true)
@@ -172,7 +185,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   const closeForm = () => {
     setShowForm(false)
     setEditingExercise(null)
-    setRenamingGroup(null)
+    setEditingGroup(null)
     setMirrorDraft(null)
   }
 
@@ -225,6 +238,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     setExercises(cached ?? [])
     setLoadedDate(cached ? selectedDate : null)
     mirrorLookupRef.current = null
+    autoPickedRef.current = null
 
     if (!user?.id) {
       setExercises(getExercisesForDate(selectedDate))
@@ -249,6 +263,31 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
       cancelled = true
     }
   }, [user?.id, selectedDate])
+
+  const suggestedDay = useMemo(
+    () => (routine ? routineDayFor(routine, selectedDate, exercises) : null),
+    [routine, selectedDate, exercises]
+  )
+
+  // Cada fecha arranca con su día de la rutina ya elegido. Un día pasado que ya se entrenó no:
+  // mostraría como pendiente lo que no se hizo.
+  useLayoutEffect(() => {
+    if (loadedDate !== selectedDate || !routine?.length || autoPickedRef.current === selectedDate) return
+    autoPickedRef.current = selectedDate
+    const day = routine.find((r) => r.day === suggestedDay)
+    if (!day || (exercises.length > 0 && selectedDate !== getTodayString())) return
+    setMirror({ source: { type: "routine", day: day.day }, exercises: day.exercises })
+  }, [loadedDate, selectedDate, routine, suggestedDay, exercises.length])
+
+  // Los pesos de la rutina dependen de la fecha: al llegar los nuevos se actualiza lo que está a la vista.
+  useLayoutEffect(() => {
+    setMirror((prev) => {
+      if (prev?.source.type !== "routine") return prev
+      const { day: name } = prev.source
+      const day = routine?.find((r) => r.day === name)
+      return day && day.exercises !== prev.exercises ? { ...prev, exercises: day.exercises } : prev
+    })
+  }, [routine])
 
   // Lo agregado, editado o borrado en el día queda reflejado en el historial en memoria.
   useEffect(() => {
@@ -292,10 +331,12 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     }
   }, [loadedDate, selectedDate, exercises.length, user?.id, routine])
 
-  const dayLoading = loadedDate !== selectedDate
+  // Con rutina se la espera: si no, un día vacío mostraría "sin ejercicios" y enseguida la lista.
+  const dayLoading =
+    loadedDate !== selectedDate || (exercises.length === 0 && routine === null && hadRoutine(user?.id))
   const selectedRoutineDay = mirror?.source.type === "routine" ? mirror.source.day : null
 
-  const selectRoutineDay = (day: string | null) => {
+  const selectRoutineDay = (day: string) => {
     const routineDay = routine?.find((r) => r.day === day)
     if (!routineDay) return
     setConsumedMirrorIds(new Set())
@@ -322,11 +363,12 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
    */
   const acceptMirrorVariants = async (variants: Exercise[]): Promise<void> => {
     if (variants.length === 0) return
+    const date = selectedDate
     if (user?.id) {
       const results = await Promise.all(
         variants.map((v) =>
           createWorkoutLog(user.id, {
-            date: selectedDate,
+            date,
             name: v.name,
             sets: v.sets,
             reps: v.reps,
@@ -335,6 +377,14 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
         )
       )
       const created = results.filter((r) => r !== null)
+      // Las altas viajan a la vez y la base las guarda según llegan: el orden de la rutina se fija aparte.
+      if (created.length > 0) {
+        const createdIds = new Set(created.map((row) => row.id))
+        const already = dayRef.current.date === date ? dayRef.current.exercises.map((ex) => ex.id) : []
+        await queueOrderSave(user.id, [...already.filter((id) => !createdIds.has(id)), ...createdIds])
+      }
+      // Si mientras tanto se pasó a otro día, lo copiado ya está en el suyo: no va a la lista de este.
+      if (dayRef.current.date !== date) return
       if (created.length > 0) {
         setExercises((prev) => [
           ...prev,
@@ -388,23 +438,41 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   /** Abre el formulario precargado con una fila del espejo (sin id ⇒ el submit crea una fila nueva). */
   const openMirrorDraft = (ex: Exercise) => {
     setEditingExercise(null)
-    setRenamingGroup(null)
+    setEditingGroup(null)
     setMirrorDraft(ex)
     setShowForm(true)
   }
 
-  /** Guarda los cambios de una serie. Devuelve si quedó guardado. */
-  const saveEditedExercise = async (exercise: Exercise): Promise<boolean> => {
+  /**
+   * Guarda la edición: actualiza las series que ya existían y crea las agregadas. Devuelve cuántas filas
+   * quedaron guardadas; si falla una existente no crea ninguna, así reintentar no duplica.
+   */
+  const saveEditedSets = async (name: string, rows: SavedRow[]): Promise<number> => {
+    const added = rows.filter((row) => !row.id).map(({ sets, reps, weight }) => ({ sets, reps, weight }))
+    const edited = rows.flatMap(({ id, ...values }) => (id ? [{ id, name, ...values }] : []))
+    const changed = edited.filter((next) => {
+      const current = exercises.find((ex) => ex.id === next.id)
+      return (
+        !current ||
+        current.name !== next.name ||
+        current.sets !== next.sets ||
+        current.reps !== next.reps ||
+        current.weight !== next.weight
+      )
+    })
     if (user?.id) {
-      const { id, ...body } = exercise
-      if (!(await updateWorkoutLog(id, body))) return false
-      setExercises((prev) => prev.map((ex) => (ex.id === id ? exercise : ex)))
-      onUpdate()
+      const results = await Promise.all(changed.map(({ id, ...body }) => updateWorkoutLog(id, body)))
+      const saved = new Map(changed.filter((_, i) => results[i]).map((ex) => [ex.id, ex]))
+      if (saved.size > 0) {
+        setExercises((prev) => prev.map((ex) => saved.get(ex.id) ?? ex))
+        onUpdate()
+      }
+      if (saved.size < changed.length) return 0
     } else {
-      updateExercise(selectedDate, exercise)
-      void refresh()
+      for (const ex of changed) updateExercise(selectedDate, ex)
+      if (added.length === 0) void refresh()
     }
-    return true
+    return edited.length + (added.length > 0 ? await saveNewExercise(name, added) : 0)
   }
 
   /**
@@ -466,34 +534,11 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     }
   }
 
-  /** Renombra todas las series del grupo. Devuelve si quedó guardado. */
-  const handleRenameGroup = async (group: ExerciseGroup, newName: string): Promise<boolean> => {
-    const trimmed = newName.trim()
-    if (!trimmed || trimmed === group.displayName) return true
-    // The group key is derived from the name, so keep the open detail screen in sync.
-    if (detailGroupKey === group.key) setDetailGroupKey(trimmed.toLowerCase())
-    if (user?.id) {
-      const variantIds = new Set(group.variants.map((v) => v.id))
-      setExercises((prev) =>
-        prev.map((ex) => (variantIds.has(ex.id) ? { ...ex, name: trimmed } : ex))
-      )
-      onUpdate()
-      const results = await Promise.all(
-        group.variants.map((v) =>
-          updateWorkoutLog(v.id, { name: trimmed, sets: v.sets, reps: v.reps, weight: v.weight })
-        )
-      )
-      if (results.some((ok) => !ok)) {
-        await refresh()
-        return false
-      }
-    } else {
-      for (const v of group.variants) {
-        updateExercise(selectedDate, { ...v, name: trimmed })
-      }
-      void refresh()
-    }
-    return true
+  /** Guarda en la API el orden de las filas de un día. Devuelve si quedó guardado. */
+  const queueOrderSave = (userId: string, ids: string[]): Promise<boolean> => {
+    const save = orderSaves.current.then(() => saveWorkoutLogsOrder(userId, ids))
+    orderSaves.current = save
+    return save
   }
 
   /** Cambia el orden de la lista en el momento y lo guarda; si no se pudo guardar, vuelve al anterior. */
@@ -505,10 +550,8 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
     setOpenSwipe(null)
     setExercises(reordered)
     if (!user?.id) return
-    const userId = user.id
     const previous = exercises
-    orderSaves.current = orderSaves.current.then(async () => {
-      const ok = await saveWorkoutLogsOrder(userId, reordered.map((ex) => ex.id))
+    void queueOrderSave(user.id, reordered.map((ex) => ex.id)).then((ok) => {
       if (!ok) setExercises((current) => keepOrder(previous, current))
     })
   }
@@ -533,27 +576,24 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
         })
 
   // El borrador del espejo va sin id: el formulario lo trata como alta, no como edición.
-  const formMode: "add" | "edit" | "rename" = renamingGroup
-    ? "rename"
+  const isEditing = Boolean(editingGroup || editingExercise)
+  const formInitial: Exercise[] = editingGroup
+    ? editingGroup.variants
     : editingExercise
-      ? "edit"
-      : "add"
-  const formInitial: Exercise | null = renamingGroup
-    ? { id: renamingGroup.key, name: renamingGroup.displayName, sets: 0, reps: 0, weight: 0 }
-    : editingExercise ?? (mirrorDraft ? { ...mirrorDraft, id: "" } : null)
-  const formKey = renamingGroup
-    ? `rename-${renamingGroup.key}`
+      ? [editingExercise]
+      : mirrorDraft
+        ? [{ ...mirrorDraft, id: "" }]
+        : []
+  const formKey = editingGroup
+    ? `group-${editingGroup.key}`
     : editingExercise
       ? editingExercise.id
       : mirrorDraft
         ? `mirror-${mirrorDraft.id}`
         : `new-${addFormKey}`
-  const formTitle =
-    formMode === "rename"
-      ? t("training.renameExercise")
-      : formMode === "edit"
-        ? t("training.editExercise")
-        : t("training.addExercise").replace(/^\+\s*/, "")
+  const formTitle = isEditing
+    ? t("training.editExercise")
+    : t("training.addExercise").replace(/^\+\s*/, "")
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 px-6 pb-6">
@@ -598,18 +638,9 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
             {showForm && (
               <ExerciseForm
                 key={formKey}
-                mode={formMode === "rename" ? "rename" : "full"}
                 initial={formInitial}
                 catalog={exerciseCatalog}
-                onSave={async (data) => {
-                  if (renamingGroup) {
-                    return (await handleRenameGroup(renamingGroup, data.name)) ? 1 : 0
-                  }
-                  if (data.id) {
-                    return (await saveEditedExercise({ id: data.id, name: data.name, ...data.rows[0] })) ? 1 : 0
-                  }
-                  return saveNewExercise(data.name, data.rows)
-                }}
+                onSave={({ name, rows }) => (isEditing ? saveEditedSets(name, rows) : saveNewExercise(name, rows))}
                 onCancel={closeForm}
                 hideHeader
               />
@@ -696,17 +727,15 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
       </GlassStage>
 
       {/* Selector de día tipo de la rutina */}
-      {routine === null && hadRoutine(user?.id) && <SkeletonBlock className="h-12" />}
+      {routine === null && hadRoutine(user?.id) && <SkeletonBlock className="h-[174px] !rounded-[32px]" />}
       {routine && routine.length > 0 && (
-        <GlassSelect
-          tempo="quick"
-          label={<span className="sr-only">{t("training.routinePick")}</span>}
-          placeholder={t("training.routinePick")}
+        <RoutineDayPicker
+          label={t("training.routinePick")}
+          days={routine.map(({ day }) => day)}
           value={selectedRoutineDay}
-          onValueChange={selectRoutineDay}
+          suggested={suggestedDay}
+          onSelect={selectRoutineDay}
           disabled={!subActive || mirrorAddAllPending}
-          options={routine.map(({ day }) => ({ value: day, label: <span className="flex-1 text-center">{day}</span> }))}
-          className="w-full !gap-0 [&_[data-glass-host]]:relative [&_[data-glass-host]]:justify-center [&_[data-glass-host]>svg]:absolute [&_[data-glass-host]>svg]:right-5"
         />
       )}
 
@@ -803,7 +832,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
                   onClose={() => setOpenSwipe(null)}
                   onEdit={() => {
                     setOpenSwipe(null)
-                    openRenameGroup(group)
+                    openEditGroup(group)
                   }}
                   onDelete={() => {
                     setOpenSwipe(null)
@@ -897,10 +926,10 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   )
 }
 
-type ExercisePayload = { id?: string; name: string; rows: SetValues[] }
+type ExercisePayload = { name: string; rows: SavedRow[] }
 
 /** Una fila del formulario, con los valores tal como se tipean. */
-type SetRow = { key: number; sets: string; reps: string; weight: string }
+type SetRow = { key: number; id?: string; sets: string; reps: string; weight: string }
 
 /** Cuánto se ve "Guardado" antes de cerrar el formulario. */
 const SAVED_VISIBLE_MS = 700
@@ -930,34 +959,36 @@ function ExerciseForm({
   onSave,
   onCancel,
   hideHeader = false,
-  mode = "full",
 }: {
-  initial?: Exercise | null
+  /** Series ya cargadas del ejercicio, una por fila. Con id se editan; sin id se crean. */
+  initial: Exercise[]
   catalog: ExerciseSuggestion[]
   /** Devuelve cuántas filas quedaron guardadas; el formulario conserva las que falten. */
   onSave: (data: ExercisePayload) => Promise<number>
   onCancel: () => void
   hideHeader?: boolean
-  mode?: "full" | "rename"
 }) {
   const { t } = useI18n()
   const formRef = useRef<HTMLFormElement>(null)
-  const isEdit = Boolean(initial?.id)
-  const [name, setName] = useState(initial?.name ?? "")
-  const [rows, setRows] = useState<SetRow[]>([
-    {
-      key: 0,
-      sets: initial?.sets?.toString() ?? "",
-      reps: initial?.reps?.toString() ?? "",
-      weight: initial?.weight?.toString() ?? "",
-    },
-  ])
-  const nextRowKey = useRef(1)
+  const isEdit = Boolean(initial[0]?.id)
+  const [name, setName] = useState(initial[0]?.name ?? "")
+  const [rows, setRows] = useState<SetRow[]>(() =>
+    initial.length > 0
+      ? initial.map((ex, key) => ({
+          key,
+          id: ex.id || undefined,
+          sets: String(ex.sets),
+          reps: String(ex.reps),
+          weight: String(ex.weight),
+        }))
+      : [{ key: 0, sets: "", reps: "", weight: "" }]
+  )
+  const nextRowKey = useRef(Math.max(1, initial.length))
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle")
   const busy = status === "saving" || status === "saved"
 
   // Series escritas a mano (o que ya venían cargadas): elegir una sugerencia no las pisa.
-  const rowsEditedRef = useRef(Boolean(initial))
+  const rowsEditedRef = useRef(initial.length > 0)
   const [showSuggestions, setShowSuggestions] = useState(false)
   const suggestions = useMemo(
     () => (showSuggestions ? searchExercises(catalog, name) : []),
@@ -968,7 +999,7 @@ function ExerciseForm({
   const pickSuggestion = (suggestion: ExerciseSuggestion) => {
     setName(suggestion.name)
     setShowSuggestions(false)
-    if (isEdit || mode === "rename") return
+    if (isEdit) return
     if (rowsEditedRef.current) return
     setRows(
       suggestion.lastSets.map(({ sets, reps, weight }) => ({
@@ -995,12 +1026,12 @@ function ExerciseForm({
     e.preventDefault()
     if (!name.trim() || status === "saving" || status === "saved") return
     // Las filas extra que quedaron vacías se ignoran.
-    const filled = rows.filter((row, i) => i === 0 || row.sets || row.reps || row.weight)
+    const filled = rows.filter((row, i) => i === 0 || row.id || row.sets || row.reps || row.weight)
     setStatus("saving")
     const saved = await onSave({
-      ...(isEdit && initial ? { id: initial.id } : {}),
       name: name.trim(),
       rows: filled.map((row) => ({
+        id: row.id,
         sets: parseIntegerInput(row.sets),
         reps: parseIntegerInput(row.reps),
         weight: parseDecimalInput(row.weight),
@@ -1055,8 +1086,7 @@ function ExerciseForm({
           </ul>
         )}
 
-        {mode === "full" &&
-          rows.map((row, idx) => (
+        {rows.map((row, idx) => (
             <div key={row.key} className="flex items-end gap-2">
               <div className="grid min-w-0 flex-1 grid-cols-3 gap-3">
                 <div>
@@ -1104,7 +1134,9 @@ function ExerciseForm({
                   />
                 </div>
               </div>
-              {rows.length > 1 && (
+              {/* Una serie ya guardada se borra deslizando en la lista, con confirmación. */}
+              {row.id && rows.some((r) => !r.id) && <span className="w-10 shrink-0" aria-hidden />}
+              {!row.id && rows.length > 1 && (
                 <button
                   type="button"
                   disabled={busy}
@@ -1118,18 +1150,16 @@ function ExerciseForm({
             </div>
           ))}
 
-        {mode === "full" && !isEdit && (
-          <GlassButton
-            size="lg"
-            icon={<Plus strokeWidth={2.6} />}
-            iconPosition="start"
-            disabled={busy}
-            onClick={() => editRows((prev) => [...prev, { key: nextRowKey.current++, sets: "", reps: "", weight: "" }])}
-            className="w-full"
-          >
-            {t("training.addSet")}
-          </GlassButton>
-        )}
+        <GlassButton
+          size="lg"
+          icon={<Plus strokeWidth={2.6} />}
+          iconPosition="start"
+          disabled={busy}
+          onClick={() => editRows((prev) => [...prev, { key: nextRowKey.current++, sets: "", reps: "", weight: "" }])}
+          className="w-full"
+        >
+          {t("training.addSet")}
+        </GlassButton>
 
         <GlassButton
           type="submit"
