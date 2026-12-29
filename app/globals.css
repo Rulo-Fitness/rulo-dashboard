@@ -243,16 +243,16 @@ label[for] {
 .stage-glass {
   position: relative;
   color: var(--foreground);
-  background-color: rgb(255 255 255 / 0.5);
-  -webkit-backdrop-filter: blur(16px) saturate(1.5);
-  backdrop-filter: blur(16px) saturate(1.5);
+  background-color: rgb(255 255 255 / 0.38);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  backdrop-filter: blur(12px) saturate(1.5);
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.55),
     inset 0 1.5px 1px rgb(255 255 255 / 0.8),
     0 14px 36px rgb(20 40 90 / 0.14);
 }
 .dark .stage-glass {
-  background-color: rgb(16 20 38 / 0.46);
+  background-color: rgb(16 20 38 / 0.34);
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.14),
     inset 0 1.5px 1px rgb(255 255 255 / 0.28),
@@ -279,13 +279,13 @@ label[for] {
 /* Superficie única de tarjetas y listas: translúcida, con el mismo borde de luz que las GlassCard.
    Sin backdrop-filter: detrás solo hay degradés suaves y así no cuesta batería. */
 .glass-panel {
-  background-color: rgb(255 255 255 / 0.62);
+  background-color: rgb(255 255 255 / 0.48);
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.65),
     0 8px 28px rgb(20 40 90 / 0.08);
 }
 .dark .glass-panel {
-  background-color: rgb(24 30 52 / 0.62);
+  background-color: rgb(24 30 52 / 0.46);
   box-shadow:
     inset 0 0 0 1px rgb(200 215 255 / 0.10),
     inset 0 1px 0 rgb(220 230 255 / 0.14);

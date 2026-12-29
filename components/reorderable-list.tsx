@@ -194,7 +194,7 @@ export function ReorderableList<T>({
             onTouchMove={(event) => event.stopPropagation()}
             onContextMenu={(event) => event.preventDefault()}
             onKeyDown={(event) => moveWithKeyboard(event, index)}
-            className="absolute inset-y-0 left-0 z-10 flex w-11 cursor-grab touch-none select-none items-center pl-0.5 text-muted-foreground/60 outline-none focus-visible:text-foreground active:cursor-grabbing"
+            className="absolute inset-y-0 left-0 z-10 flex w-8 cursor-grab touch-none select-none items-center pl-1.5 text-muted-foreground/60 outline-none focus-visible:text-foreground active:cursor-grabbing"
             style={{ WebkitTouchCallout: "none" }}
           >
             <GripVertical className="h-4 w-4" aria-hidden />

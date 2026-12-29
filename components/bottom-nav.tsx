@@ -28,6 +28,9 @@ type TabId = (typeof tabs)[number]["id"]
 // se traba a mitad de camino. Por eso la barra responde en el momento y la pantalla cambia al llegar la lente.
 const LENS_TRAVEL_MS = 240
 
+/** Menos sombra interna, que de día ensucia el blanco; de noche tira al azul del fondo en vez del negro por defecto. */
+const NAV_GLASS = { inner: 0.25, bevel: 0.6, dark: { tint: 0.3, tintColor: "#4a5690" } }
+
 export function BottomNav({ activeTab, onTabChange, hidden = false }: BottomNavProps) {
   const { t } = useI18n()
   const [selectedTab, setSelectedTab] = useState(activeTab)
@@ -63,6 +66,12 @@ export function BottomNav({ activeTab, onTabChange, hidden = false }: BottomNavP
     >
       <GlassTabBar
         aria-label="Main navigation"
+        // Más transparente que el vidrio por defecto, con el desenfoque justo para que los íconos se lean.
+        surface="liquid"
+        lens="frosted"
+        tint={0.42}
+        blur={7}
+        optics={NAV_GLASS}
         value={selectedTab as TabId}
         onValueChange={selectTab}
         items={visibleTabs.map(({ id, labelKey, icon }) => ({ value: id, label: t(labelKey), icon }))}

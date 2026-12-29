@@ -1,9 +1,13 @@
+/** 1 bajo, 2 medio, 3 alto. */
+export type Effort = 1 | 2 | 3;
+
 export interface Exercise {
   id: string;
   name: string;
   sets: number;
   reps: number;
   weight: number;
+  effort?: Effort | null;
 }
 
 export interface TrainingSession {

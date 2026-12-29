@@ -1,4 +1,4 @@
-import type { Exercise } from "./storage"
+import type { Effort, Exercise } from "./storage"
 
 /** Ejercicios del día con el mismo nombre, agrupados en una sola entrada (cada serie es una variante). */
 export type ExerciseGroup = {
@@ -19,4 +19,9 @@ export function groupExercises(list: Exercise[]): ExerciseGroup[] {
     }
   }
   return Array.from(map.values())
+}
+
+/** El esfuerzo se marca por ejercicio y se guarda en todas sus series; una serie agregada después no lo tiene. */
+export function groupEffort(group: ExerciseGroup): Effort | null {
+  return group.variants.find((v) => v.effort)?.effort ?? null
 }

@@ -3,7 +3,6 @@
 import { Check } from "lucide-react"
 import { GlassButton } from "@/components/liquid-glass/glass-button"
 import { useI18n } from "@/lib/i18n"
-import { BicepStatic } from "@/components/ui/bicep-static"
 import type { ExerciseGroup } from "@/lib/exercise-groups"
 import type { Exercise } from "@/lib/storage"
 
@@ -97,7 +96,7 @@ export function TrainingMirrorCard({
           const prevGroup = gIdx > 0 ? groups[gIdx - 1] : null
           // Barra completa cuando hay una subsección (este grupo o el anterior); si no, línea indentada.
           const fullBar = !isSingle || (prevGroup ? prevGroup.variants.length > 1 : false)
-          const separatorClass = fullBar ? "h-px bg-border" : "ml-[76px] mr-5 h-px bg-border"
+          const separatorClass = fullBar ? "h-px bg-border" : "mx-5 h-px bg-border"
 
           if (isSingle) {
             const ex = group.variants[0]
@@ -112,9 +111,6 @@ export function TrainingMirrorCard({
                     className="flex min-h-[68px] min-w-0 flex-1 items-center gap-4 py-4 pl-5 text-left transition-colors active:bg-foreground/5 disabled:pointer-events-none"
                   >
                     <span className={`flex min-w-0 flex-1 items-center gap-4 ${disabled ? "opacity-30" : "opacity-55"}`}>
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-secondary text-foreground">
-                        <BicepStatic className="h-5 w-5" />
-                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="block min-w-0 truncate text-[17px] font-medium leading-tight text-foreground">
                           {ex.name}
@@ -142,9 +138,6 @@ export function TrainingMirrorCard({
                 <div
                   className={`flex min-w-0 flex-1 items-center gap-4 pt-4 pb-3 pl-5 ${disabled ? "opacity-30" : "opacity-55"}`}
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-secondary text-foreground">
-                    <BicepStatic className="h-5 w-5" />
-                  </div>
                   <p className="min-w-0 flex-1 truncate text-[17px] font-medium leading-tight text-foreground">
                     {group.displayName}
                   </p>

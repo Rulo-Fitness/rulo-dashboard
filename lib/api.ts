@@ -1,4 +1,4 @@
-import type { Exercise, TrainingSession, Meal } from "./storage"
+import type { Effort, Exercise, TrainingSession, Meal } from "./storage"
 
 type WorkoutLogFromApi = {
   id: string
@@ -8,6 +8,7 @@ type WorkoutLogFromApi = {
   sets: number | null
   reps: number | null
   weight: number | null
+  effort?: Effort | null
 }
 
 /**
@@ -35,6 +36,7 @@ function mapWorkoutLogsToSessions(logs: WorkoutLogFromApi[]): TrainingSession[] 
         sets: log.sets ?? 0,
         reps: log.reps ?? 0,
         weight: log.weight ?? 0,
+        effort: log.effort ?? null,
       })),
     })
   }
@@ -129,6 +131,7 @@ export async function fetchWorkoutLogsForDate(
       sets: log.sets ?? 0,
       reps: log.reps ?? 0,
       weight: log.weight ?? 0,
+      effort: log.effort ?? null,
     }))
   } catch (err) {
     console.error("[Rulo API] fetchWorkoutLogsForDate error:", err)
@@ -173,7 +176,7 @@ export async function createWorkoutLog(
 /** Actualiza un workout log en la API. */
 export async function updateWorkoutLog(
   id: string,
-  body: { name?: string; sets?: number; reps?: number; weight?: number }
+  body: { name?: string; sets?: number; reps?: number; weight?: number; effort?: Effort | null }
 ): Promise<boolean> {
   try {
     const res = await fetch(`/api/workout-logs/${id}`, {

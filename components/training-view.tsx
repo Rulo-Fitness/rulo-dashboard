@@ -9,6 +9,7 @@ import {
   deleteExercise,
   getTodayString,
   toLocalDateString,
+  type Effort,
   type Exercise,
   type TrainingSession,
 } from "@/lib/storage"
@@ -39,13 +40,14 @@ import { useSubscription } from "@/lib/hooks/use-subscription"
 import { Plus, ArrowLeft, Check, X } from "lucide-react"
 import { DeleteConfirmSheet, SwipeActionRow } from "@/components/swipe-action-row"
 import { ReorderableList } from "@/components/reorderable-list"
+import { EffortMeter } from "@/components/effort-meter"
 import { GlassStage } from "@/components/glass-stage"
 import { WeekCard } from "@/components/week-card"
 import { GlassButton } from "@/components/liquid-glass/glass-button"
 import { RoutineDayPicker } from "@/components/routine-day-picker"
 import { BicepStatic } from "@/components/ui/bicep-static"
 import { routineDayFor } from "@/lib/routine-day"
-import { groupExercises, type ExerciseGroup } from "@/lib/exercise-groups"
+import { groupEffort, groupExercises, type ExerciseGroup } from "@/lib/exercise-groups"
 import {
   buildExerciseCatalog,
   searchExercises,
@@ -128,6 +130,7 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
   const mirrorLookupRef = useRef<string | null>(null)
   /** Fecha para la que ya se eligió sola el día de la rutina: después manda la persona. */
   const autoPickedRef = useRef<string | null>(null)
+  const effortSaves = useRef<Promise<void>>(Promise.resolve())
   // Los órdenes se guardan de a uno: si se reordena rápido, gana siempre el último.
   const orderSaves = useRef<Promise<boolean>>(Promise.resolve(true))
 
@@ -464,12 +467,12 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
       const results = await Promise.all(changed.map(({ id, ...body }) => updateWorkoutLog(id, body)))
       const saved = new Map(changed.filter((_, i) => results[i]).map((ex) => [ex.id, ex]))
       if (saved.size > 0) {
-        setExercises((prev) => prev.map((ex) => saved.get(ex.id) ?? ex))
+        setExercises((prev) => prev.map((ex) => ({ ...ex, ...saved.get(ex.id) })))
         onUpdate()
       }
       if (saved.size < changed.length) return 0
     } else {
-      for (const ex of changed) updateExercise(selectedDate, ex)
+      for (const ex of changed) updateExercise(selectedDate, { ...exercises.find((e) => e.id === ex.id), ...ex })
       if (added.length === 0) void refresh()
     }
     return edited.length + (added.length > 0 ? await saveNewExercise(name, added) : 0)
@@ -532,6 +535,21 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
       for (const id of ids) deleteExercise(id)
       refresh()
     }
+  }
+
+  /** Marca el esfuerzo del ejercicio en todas sus series. Se guardan de a uno: tocando rápido, gana el último. */
+  const handleEffort = (group: ExerciseGroup, effort: Effort | null) => {
+    setOpenSwipe(null)
+    const ids = new Set(group.variants.map((v) => v.id))
+    setExercises((prev) => prev.map((ex) => (ids.has(ex.id) ? { ...ex, effort } : ex)))
+    if (!user?.id) {
+      for (const v of group.variants) updateExercise(selectedDate, { ...v, effort })
+      return
+    }
+    effortSaves.current = effortSaves.current.then(async () => {
+      const results = await Promise.all([...ids].map((id) => updateWorkoutLog(id, { effort })))
+      if (results.some((ok) => !ok) && dayRef.current.date === selectedDate) await refresh()
+    })
   }
 
   /** Guarda en la API el orden de las filas de un día. Devuelve si quedó guardado. */
@@ -793,11 +811,14 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
                       setDeletingExerciseId(ex.id)
                     }}
                   >
-                    <div className="relative px-5 py-4 min-h-[68px] flex items-center gap-4">
+                    <div className="relative pl-7 pr-5 py-4 min-h-[68px] flex items-center gap-2">
                       {handle}
-                      <div className="w-10 h-10 bg-secondary rounded-md flex items-center justify-center text-foreground shrink-0">
-                        <BicepStatic className="h-5 w-5" />
-                      </div>
+                      <EffortMeter
+                        value={groupEffort(group)}
+                        onChange={(effort) => handleEffort(group, effort)}
+                        exercise={group.displayName}
+                        disabled={!subActive}
+                      />
                       <div className="flex-1 min-w-0">
                         <p className="min-w-0 truncate text-[17px] font-medium leading-tight text-foreground">
                           {ex.name}
@@ -843,11 +864,14 @@ export function TrainingView({ onUpdate, onAddPanelChange }: TrainingViewProps) 
                     setDetailGroupKey(group.key)
                   }}
                 >
-                  <div className="relative px-5 pt-4 pb-3 flex items-center gap-4">
+                  <div className="relative pl-7 pr-5 pt-4 pb-3 flex items-center gap-2">
                     {handle}
-                    <div className="w-10 h-10 bg-secondary rounded-md flex items-center justify-center text-foreground shrink-0">
-                      <BicepStatic className="h-5 w-5" />
-                    </div>
+                    <EffortMeter
+                      value={groupEffort(group)}
+                      onChange={(effort) => handleEffort(group, effort)}
+                      exercise={group.displayName}
+                      disabled={!subActive}
+                    />
                     <p className="min-w-0 flex-1 truncate text-[17px] font-medium leading-tight text-foreground">
                       {group.displayName}
                     </p>
